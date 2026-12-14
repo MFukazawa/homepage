@@ -1,0 +1,15 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { langPaths } from '../../../i18n/ui';
+import Study from '../../../projects/guide-tones/Study.astro';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props;
+---
+<Base title="Guide Tones">
+  <Fragment slot="head">
+    <link rel="manifest" href={lang==='ja'?'/guide-ja.webmanifest':'/guide-en.webmanifest'} />
+    <link rel="apple-touch-icon" href="/guide-icon.png" />
+    <meta name="theme-color" content="#f6f3eb" />
+  </Fragment>
+  <Study ja={lang === 'ja'} />
+</Base>

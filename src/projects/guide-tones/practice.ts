@@ -1,0 +1,69 @@
+export function beatPlan(beats: number, offset: number, mode: string) {
+  return Array.from({ length: beats }, (_, i) => ({
+    beat: offset + i + 1,
+    click: mode === 'all' || (mode === 'swing' && (offset + i) % 2 === 1),
+  }));
+}
+export function loopRange(a: number, b: number, bars: number) {
+  const bound = (n: number) => Math.max(1, Math.min(bars, Math.trunc(n) || 1));
+  return [bound(Math.min(a, b)), bound(Math.max(a, b))];
+}
+export function readPractice(hash: string) {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  const int = (key: string, min: number, max: number, fallback: number) => {
+    const n = Number(p.get(key));
+    return p.has(key) && Number.isInteger(n) && n >= min && n <= max
+      ? n
+      : fallback;
+  };
+  const chart = p.get('chart') || '';
+  if (!chart || chart.length > 6000) return;
+  return {
+    chart,
+    title: (p.get('title') || '').slice(0, 120),
+    original: int('original', 0, 11, 0),
+    voice: int('voice', 0, 2, 1),
+    key: int('key', 0, 11, 0),
+    part: [0, 2, 7, 9].includes(Number(p.get('part')))
+      ? Number(p.get('part'))
+      : 0,
+    tempo: int('tempo', 40, 200, 90),
+    start: int('start', 1, 64, 1),
+    end: int('end', 1, 64, 64),
+    mode: ['all', 'swing'].includes(p.get('metro') || '')
+      ? p.get('metro')!
+      : 'off',
+    p,
+  };
+}
+
+// Use the written part, including accidentals, for fixed-do syllables.
+export function syllable(note: string, ja: boolean) {
+  const names = ja
+    ? ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ']
+    : ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'];
+  return names['CDEFGAB'.indexOf(note[0])] + note.slice(1);
+}
+export const practiceModes = {
+  listen: { back: true, lead: true, count: false },
+  sing: { back: false, lead: true, count: true },
+  play: { back: true, lead: false, count: true },
+};
+
+// One interval at a time, so live BPM edits apply at the next beat boundary.
+export function beatClock(start: number) {
+  let next = start;
+  return {
+    get next() {
+      return next;
+    },
+    resume(now: number) {
+      if (next < now) next = now + 0.01;
+    },
+    advance(bpm: number) {
+      const time = next;
+      next += 60 / bpm;
+      return time;
+    },
+  };
+}

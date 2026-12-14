@@ -13,6 +13,7 @@ const ui = {
   en: {
     'site.description': "Micah Fukazawa's homepage",
     'nav.blog': 'Blog',
+    'nav.projects': 'Projects',
     'nav.about': 'About',
     'home.intro':
       'Engineering Manager at Soda, Inc. \n\n Former frontend engineer, now figuring out what engineering looks like in a post-AI world.',
@@ -25,6 +26,7 @@ const ui = {
   ja: {
     'site.description': '深澤マイカのホームページ',
     'nav.blog': 'ブログ',
+    'nav.projects': 'プロジェクト',
     'nav.about': 'About',
     'home.intro':
       '株式会社Sodaのエンジニアリングマネージャー。\n\n 元フロントエンドエンジニア。AI以降の世界で、エンジニアリングがどう変わっていくのかを考えています。',

@@ -1,0 +1,17 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { langPaths, localizePath, useTranslations } from '../../../i18n/ui';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props;
+const title = useTranslations(lang)('nav.projects');
+---
+<Base {title}>
+  <h1 class="text-3xl font-bold">{title}</h1>
+  <a href={localizePath(lang, '/projects/guide-tones/')} class="mt-8 block rounded-xl border border-teal-900/20 p-6 hover:bg-teal-50">
+    <div class="flex justify-between font-serif text-3xl text-teal-800" aria-hidden="true">
+      <span>Dm7<br/>C</span><span class="self-end">↘</span><span>G7<br/>B</span><span class="self-end">—</span><span>Cmaj7<br/>B</span>
+    </div>
+    <h2 class="mt-6 text-xl font-bold underline">Guide Tones ↗</h2>
+    <p>{lang === 'ja' ? 'コードのルートやガイドトーンを歌って、音の動きを耳で覚えよう。' : 'Sing the roots, thirds and sevenths through a jazz progression. Practice in any key.'}</p>
+  </a>
+</Base>

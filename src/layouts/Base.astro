@@ -29,7 +29,8 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 <html lang={lang}>
   <head>
     <meta charset='utf-8' />
-    <meta name='viewport' content='width=device-width, initial-scale=1' />
+    <meta name="viewport" content={Astro.url.pathname.includes('/projects/guide-tones') ? 'width=device-width, initial-scale=1, viewport-fit=cover' : 'width=device-width, initial-scale=1'} />
+    <slot name="head" />
     <link rel='icon' type='image/svg+xml' href='/favicon.svg' />
     <link rel='sitemap' href='/sitemap-index.xml' />
     <link

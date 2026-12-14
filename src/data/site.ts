@@ -3,6 +3,7 @@ export const AUTHOR = 'Micah Fukazawa';
 
 export const NAV_LINKS = [
   { key: 'nav.blog', path: '/blog/' },
+  { key: 'nav.projects', path: '/projects/' },
   { key: 'nav.about', path: '/about/' },
 ] as const;
 

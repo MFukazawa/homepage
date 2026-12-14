@@ -1,0 +1,244 @@
+---
+import PracticeGuide from './PracticeGuide.astro';
+import {keys} from './music';
+import './study.css';
+import './phone.css';
+const groups = [
+  { key: 'C', part: 0, instruments: [
+    ['concert', 'Concert pitch', '実音'],
+    ['flute', 'Flute', 'フルート'],
+    ['trombone', 'Trombone', 'トロンボーン'],
+    ['euphonium', 'Euphonium (bass clef)', 'ユーフォニアム（ヘ音）'],
+    ['piano', 'Piano', 'ピアノ'],
+    ['guitar', 'Guitar', 'ギター'],
+    ['bass', 'Bass', 'ベース'],
+  ] },
+  { key: 'E♭', part: 9, instruments: [
+    ['alto', 'Alto Sax', 'アルトサックス'],
+    ['bari', 'Baritone Sax', 'バリトンサックス'],
+  ] },
+  { key: 'B♭', part: 2, instruments: [
+    ['tenor', 'Tenor Sax', 'テナーサックス'],
+    ['soprano', 'Soprano Sax', 'ソプラノサックス'],
+    ['trumpet', 'Trumpet', 'トランペット'],
+    ['clarinet', 'Clarinet', 'クラリネット'],
+    ['euphonium-bb', 'Euphonium (treble clef)', 'ユーフォニアム（ト音）'],
+  ] },
+  { key: 'F', part: 7, instruments: [
+    ['horn', 'French Horn', 'ホルン'],
+  ] },
+] as const;
+interface Props { ja: boolean }
+const {ja}=Astro.props;
+const t=(en:string,jp:string)=>ja?jp:en;
+---
+<div id="study">
+  <div class="phone mobile-head">
+    <a href={ja?'/ja/projects/':'/projects/'} aria-label={t('Back to projects','プロジェクトに戻る')}><i></i>Guide <em>Tones</em></a>
+    <a class="site-home" href={ja ? '/ja/' : '/'} aria-label={t('fuka.dev homepage','fuka.dev ホームへ')}>fuka.dev</a>
+    <button data-panel="help">{t('Lesson','使い方')}</button>
+    <button data-panel="options">{t('Settings','設定')}</button>
+  </div>
+  <div class="phone selection">
+    <button data-panel="songs" id="pick-song" aria-haspopup="dialog"><span id="playing-title"></span></button>
+    <label id="instrument-slot"></label>
+  </div>
+  <div class="phone modes" role="group" aria-label={t('Practice mode','練習モード')}>
+    <button data-mode="listen">{t('Listen','聴く')}</button>
+    <button data-mode="sing">{t('Sing','歌う')}</button>
+    <button data-mode="play">{t('Play along','演奏する')}</button>
+  </div>
+  <p class="phone" id="prompt" role="status"></p>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="panel-head"><strong id="panel-title"></strong><button id="done">{t('Done','閉じる')}</button></div>
+    <div id="panel-body"></div>
+  </dialog>
+
+  <div class="sleeve">
+    <div class="kicker"><i></i>{t('Jazz practice studio','ジャズ練習室')}</div>
+    <h1>Guide <em>Tones</em></h1>
+    <p>{t('Hear the changes. Sing the roots. Follow the guide tones.','コードを聴いて、ルートを歌い、ガイドトーンをたどろう。')}</p>
+    <svg class="vinyl" aria-hidden="true" viewBox="0 0 420 200">
+      <g transform="translate(254 154) rotate(-22)">
+        <circle cx="-80" r="151" fill="#e9ad3c"/>
+        <circle cx="-40" r="151" fill="#e94b26"/>
+        <circle r="151" fill="#1d211f"/>
+        {Array.from({length:30},(_,i)=><circle r={59+i*3} stroke={i%7===0?'#797971':'#424440'} stroke-width={i%7===0?1:.65} fill="none"/>)}
+        <path d="M-139 -50 A148 148 0 0 1 -70 -130 L70 130 A148 148 0 0 1 139 50Z" fill="#fff" opacity=".045"/>
+        <circle r="51" fill="#f25b35"/>
+        <path d="M-51 0a51 51 0 0 0 102 0" fill="#f6dfad"/>
+        <circle r="6" fill="#1d211f"/>
+        <text y="-14" text-anchor="middle" font-size="16" font-weight="bold" letter-spacing="-1">GT</text>
+        <g stroke="#1d211f" stroke-width="2">{[14,18,22,26].map(y=><path d={`M-17 ${y}h34`}/>)}</g>
+      </g>
+    </svg>
+  </div>
+  <div class="tools">
+  <PracticeGuide {ja} />
+  <details id="library" name="guide-tools">
+    <summary>{t('Library & import','曲を選ぶ')}</summary>
+    <label>{t('Chord library · 93 standards','コード集')}
+      <select id="standards" disabled><option value="">{t('Choose a tune…','曲を選択…')}</option></select>
+    </label>
+    <div class="chart-import">
+      <strong>{t('Import chord changes', 'コード譜を読み込む')}</strong>
+      <label class="photo-choice">
+        {t('Choose a photo or screenshot', '写真・スクリーンショットを選ぶ')}
+        <input type="file" id="chart-photo" accept="image/*" />
+      </label>
+      <small>{t('Use a clear crop of printed concert chords. For PDFs, take a screenshot. You can also paste a direct image link or a library link.', '実音のコードがはっきり見えるように切り抜いてください。PDFはスクリーンショットで。画像や曲集のリンクも使えます。')}</small>
+      <div class="strip">
+        <input id="chart-url" type="url" aria-label="URL" placeholder="https://…" />
+        <button id="fetch-chart">{t('Import link','リンクを開く')}</button>
+      </div>
+      <button id="paste-chords">{t('Paste copied text','コピーした文字から入力')}</button>
+      <p id="import-status" role="status"></p>
+      <div id="review-panel" hidden>
+        <canvas id="chart-preview" hidden aria-label={t('Original chart','元のコード譜')}></canvas>
+        <div id="scan-controls" hidden>
+          <button id="scan-chart">{t('Read chords from image', '画像からコードを読み取る')}</button>
+          <small>{t('Optional on-device OCR · about 5.7 MB on first use. Your photo stays on this device.', '端末内で文字を認識します（初回約5.7 MB）。写真は送信されません。')}</small>
+        </div>
+        <label>{t('Original concert key','元のキー（実音）')}
+          <select id="import-key">{keys.map((k,i)=><option value={i}>{k}</option>)}</select>
+        </label>
+        <label>{t('Check every chord and bar line','コードと小節の区切りを確認')}
+          <textarea id="review" rows="4" spellcheck="false" placeholder="Dm7 | G7 | Cmaj7"></textarea>
+        </label>
+        <small>{t('Separate bars with | and chords in the same bar with spaces.', '小節の間は | で、同じ小節のコードはスペースで区切ります。')}</small>
+        <div class="strip">
+          <button id="use-chart">{t('Use this chart','このコード譜を使う')}</button>
+          <button id="cancel-chart">{t('Cancel','キャンセル')}</button>
+        </div>
+      </div>
+    </div>
+    <small>{t('Practice timing assumes 4/4. Three chords split 2+1+1 beats. Numerals use a major reference scale.','練習用に4拍子とし、コードが3つの場合は2+1+1拍で再生。ローマ数字は長音階基準です。')}</small>
+  </details>
+  <details name="guide-tools">
+    <summary>{t('Edit chords','コードを編集')}</summary>
+    <label>{t('Enter in the original concert key shown below. Use | between bars and 1, 2 or 4 chords per bar (64 bars max).','下記の原曲キーで入力。小節は | で区切り、各小節に1・2・4個のコードを入力（最大64小節）。')}
+      <span id="original">C</span><textarea id="source" rows="2">Dm7 | G7 | Cmaj7 | Cmaj7</textarea>
+    </label>
+    <small>Cmaj7 · Dm7 · G7 · Bm7♭5 · Cdim7 · G9 · Dm9 · Cmaj9 · G7♭9</small>
+    <button id="apply">{t('Apply','反映')}</button>
+    <p role="alert" id="error"></p>
+  </details>
+  <button id="share"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"><path d="M10 14l4-4M9 8l3-3a5 5 0 0 1 7 7l-3 3M15 16l-3 3a5 5 0 0 1-7-7l3-3"/></svg>{t('Copy practice link','練習リンクをコピー')}</button>
+  </div>
+  <p role="status" id="feedback"></p><input id="fallback" readonly hidden aria-label="URL"/>
+  <h2 id="song-title" class="font-bold"></h2>
+  <div class="controls">
+    <label>{t('Progression','進行')}
+      <select id="tune">
+        <option value="Dm7 | G7 | Cmaj7 | Cmaj7">{t('Major ii–V–I','メジャー ii–V–I')}</option>
+        <option value="Dm7 | G7 | Cmaj7 | Fmaj7 | Bm7b5 | E7b9 | Am7 | Am7">{t('Cycle of fourths','4度進行')}</option>
+        <option value="Cmaj7 Am7 | Dm7 G7 | Em7 A7 | Dm7 G7">{t('Turnaround','ターンアラウンド')}</option>
+        <option value="" disabled>{t('Custom','カスタム')}</option>
+      </select>
+    </label>
+    <label>{t('Concert key','曲のキー')}<select id="key">{keys.map((k,i)=><option value={i}>{k}</option>)}</select></label>
+    <label id="instrument-label"><span>{t('Instrument','楽器')}</span>
+      <select id="instrument" aria-label={t('Instrument','楽器')}>
+        {groups.map(({key, part, instruments}) => (
+          <optgroup label={key}>
+            {instruments.map(([id,en,jp]) => (
+              <option value={id} data-part={part}>{t(en,jp)}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+    <input type="hidden" id="part" value="0"/>
+  </div>
+  <div id="exercise" hidden>
+    <span role="status">{t('Press Play. Listen once, then sing along for four beats per root.', '「再生」を押してまず1周聴き、次の周からルートを4拍ずつ歌いましょう。')}</span>
+    <button id="undo-guide">{t('Restore previous setup','元の設定に戻す')}</button>
+  </div>
+  <section class="sheet">
+
+    <div class="strip">
+      <button class="phone" id="previous-chord" aria-label={t('Previous chord','前のコード')}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <strong id="current-chord"></strong>
+      <div class="tabs" role="group" aria-labelledby="current-chord">
+        {[t('Roots','ルート'),t('7th · C','7度 · C'),t('3rd · F','3度 · F')].map((name,i)=><button data-line={i} aria-pressed={i===1?'true':'false'}>{name}</button>)}
+      </div>
+      <span id="written"></span>
+      <button class="phone" id="next-chord" aria-label={t('Next chord','次のコード')}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+          <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    </div>
+    <small class="help">{t('Tap a chord to hear it. Drag across bars or use the loop selectors below.','コードをタップして試聴。ドラッグまたは下の小節指定で反復できます。')}</small>
+    <div id="chart" role="group" aria-label={t('Chord chart','コード譜')}></div>
+    <div class="lesson"><span aria-hidden="true">↳</span><p id="tip"></p></div>
+    <div class="strip notation-options">
+      <label><input type="checkbox" id="solfege" checked={ja}/> {t('Fixed do','ドレミ表示')}</label>
+      <label><input id="roman" type="checkbox" checked/> {t('Roman numerals','ローマ数字')}</label>
+      <label><input id="hide" type="checkbox"/> {t('Hide targets','答えをかくす')}</label>
+    <label><input type="checkbox" checked id="connect"/> {t('Connect notes','音をつなぐ')}</label></div>
+  </section>
+  <div class="transport" role="group" aria-label={t('Practice controls','練習設定')}>
+    <div class="strip"><h3>{t('Accompaniment','伴奏')}</h3>
+      <label><input id="back" type="checkbox" checked/> {t('Chords','伴奏')}</label>
+      <label><input id="lead" type="checkbox" checked/> {t('Target line','お手本の音')}</label>
+      <label><input id="rootless" type="checkbox"/> {t('Rootless chords','ルートを抜いて練習')}</label>
+    </div>
+    <div class="strip"><h3>{t('Loop','反復')}</h3>
+      <label><input id="loop" type="checkbox"/> {t('Loop bars','くり返す')}</label>
+      <select id="start" aria-label={t('First bar','開始小節')}></select> – <select id="end" aria-label={t('Last bar','終了小節')}></select>
+
+    </div>
+
+    <div class="strip"><h3>{t('Timing','リズム')}</h3>
+      <label><input id="count" type="checkbox"/> {t('Count in 4 beats','4拍カウント')}</label>
+      <label>{t('Click','メトロノーム')} <select id="metro">
+        <option value="off">{t('Off','オフ')}</option>
+        <option value="swing">{t('2 and 4','2・4拍')}</option>
+        <option value="all">{t('Every beat','全拍')}</option>
+      </select></label>
+    </div>
+    <details><summary>{t('Volume & shortcuts','音量・ショートカット')}</summary>
+      {[[t('Chords','伴奏'),'harmony'],[t('Target','お手本の音'),'melody'],[t('Click','クリック'),'click']].map(([name,id])=><label>{name} <input type="range" id={id} min="0" max="100" value="75"/></label>)}
+      <label><input type="checkbox" id="shortcuts" checked/> {t('Keyboard shortcuts','キーボード操作')}</label>
+      <small>{t('Space play/pause · ← → chord · R restart · L loop · 1–3 voice · H hide · M metronome','スペース 再生・停止 / ← → コード / R 先頭 / L 反復 / 1–3 ライン / H 隠す / M メトロノーム')}</small>
+    </details>
+  </div>
+  <div class="extras">
+    <a class="phone settings-home" href={ja ? '/ja/' : '/'}>{t('← Back to fuka.dev','← fuka.dev ホームへ')}</a>
+    <label id="wake-label"><input id="awake" type="checkbox"/> {t('Keep screen on during playback','再生中は画面をオンにする')}</label>
+    <small>{t('On iPhone, open in Safari and choose Share → Add to Home Screen. Visit once online to cache the chart library. URL import requires internet.','iPhoneではSafariの共有メニューから「ホーム画面に追加」。初回はオンラインで開いてください。URLの読み込みには通信が必要です。')}</small>
+    <small id="offline-status" role="status"></small>
+    <a href={ja?'/projects/guide-tones/':'/ja/projects/guide-tones/'}>{ja?'English':'日本語'}</a>
+  </div>
+  <div class="phone quick">
+    <button data-toggle="back">{t('Chords','伴奏')}</button>
+    <button data-toggle="lead">{t('Example','お手本')}</button>
+    <button data-panel="repeat" id="repeat">{t('Loop','くり返す')}</button>
+  </div>
+  <div class="dock">
+    <button class="phone" id="slower" aria-label={t('Slower','テンポを下げる')}>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+        <path d="M4 12H20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
+    <button id="play">{t('▶ Play','▶ 再生')}</button>
+    <button id="reset">{t('Restart','最初から')}</button>
+    <label><input id="tempo" type="range" min="40" max="200" value="90" aria-label="BPM"/> <output id="speed">90</output> BPM</label>
+    <button class="phone" id="faster" aria-label={t('Faster','テンポを上げる')}>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+        <path d="M4 12H20 M12 4V20" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+    </button>
+    <span id="position"></span><span id="pulse" role="status"></span>
+  </div>
+  <p role="alert" id="audio-error"></p>
+  <small id="study-credits"><a href="https://jazzstandardslibrary.com/data/">Jazz Standards Library</a> · Weimar Jazz Database (WJazzD), Jazzomat Research Project, University of Music Franz Liszt Weimar · <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL 1.0</a> · <a href="/data/chords-wjazzd.json" download>JSON</a></small>
+</div>
+<script>
+  import './app';
+</script>

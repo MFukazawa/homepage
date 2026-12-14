@@ -1,0 +1,772 @@
+#study {
+  .phone,
+  dialog:not([open]),
+  [hidden] {
+    display: none !important;
+  }
+  .bar strong em {
+    font: 600 15px system-ui;
+    margin-left: 6px;
+  }
+  .extras small {
+    display: block;
+    color: var(--dim);
+    margin: 5px 0;
+  }
+}
+@media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
+  body:has(#study) {
+    padding: 0;
+    display: block;
+    min-height: 0;
+    max-width: none;
+  }
+  body:has(#study) > :is(header, footer) {
+    display: none;
+  }
+  #study {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: max(4px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    > :is(
+      .tools,
+      .controls,
+      .transport,
+      .extras,
+      .sleeve,
+      #study-credits,
+      #feedback,
+      #fallback,
+      #song-title,
+      #exercise
+    ),
+    .sheet > .notation-options,
+    .sheet > .help {
+      display: none !important;
+    }
+    .phone {
+      display: flex !important;
+      align-items: center;
+    }
+    .mobile-head,
+    .selection,
+    .modes,
+    .quick,
+    .dock {
+      flex: none;
+    }
+    button,
+    select,
+    input[type="range"],
+    label:has(input[type="checkbox"]),
+    summary {
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+    select,
+    textarea,
+    input[type="url"] {
+      font-size: 16px;
+    }
+    .mobile-head a:not(.site-home) {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: auto;
+      font: bold 21px/1 Arial;
+      letter-spacing: -1.2px;
+      text-decoration: none;
+    }
+    .mobile-head a:not(.site-home), .site-home, .settings-home {
+      min-height: 44px;
+    }
+    .site-home {
+      display: inline-flex;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 600;
+      padding-inline: 6px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .mobile-head em {
+      font: italic 23px/1 Georgia;
+    }
+    .mobile-head i {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: radial-gradient(#20221f 10%, #ff7249 12% 33%, #20221f 34%);
+      margin-right: 4px;
+    }
+    .mobile-head button {
+      padding: 0 9px;
+      border: none;
+      background: none;
+      font-size: 14px;
+    }
+    .selection {
+      gap: 6px;
+    }
+    .selection > * {
+      flex: 1 1 50%;
+      min-width: 0;
+    }
+    #pick-song,
+    #instrument {
+      padding: 5px 32px 5px 10px;
+      font: 600 16px/1.4 system-ui, sans-serif;
+      color: var(--ink);
+      text-overflow: ellipsis;
+    }
+    #pick-song {
+      display: flex;
+      align-items: center;
+    }
+    #playing-title {
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    #instrument {
+      width: 100%;
+    }
+    .modes,
+    .quick {
+      gap: 4px;
+      background: #e8e5da;
+      border-radius: 10px;
+      padding: 3px;
+    }
+    .modes button,
+    .quick button {
+      flex: 1;
+      border: 0;
+      min-width: 0;
+      padding: 4px;
+      background: transparent;
+      font-size: 15px;
+    }
+    .modes button[aria-pressed="true"] {
+      color: white;
+      background: var(--ink);
+    }
+    #prompt {
+      font-size: 14px;
+      justify-content: center;
+      text-align: center;
+      min-height: 24px;
+      color: #833117;
+    }
+    .sheet {
+      flex: 1;
+      min-height: 276px;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 6px;
+    }
+    .sheet > .strip:first-child {
+      gap: 4px 10px;
+    }
+    #current-chord {
+      font-size: 22px;
+    }
+    #written {
+      font-size: 12px;
+    }
+    .tabs {
+      order: 3;
+      width: 100%;
+      gap: 2px;
+    }
+    .tabs button {
+      font-size: 15px;
+      min-height: 44px;
+      min-width: 0;
+      padding: 0;
+    }
+    #chart {
+      flex: 1;
+      min-height: 180px;
+      max-height: none;
+      align-content: flex-start;
+      margin: 0;
+      row-gap: 8px;
+      scroll-snap-type: y proximity;
+    }
+    .bar {
+      scroll-snap-align: start;
+    }
+    .bar button {
+      min-height: 0;
+      padding: 5px 0;
+      flex-basis: min(100%, 115px);
+    }
+    .bar b {
+      font-size: 23px;
+    }
+    .bar small {
+      top: 7px;
+    }
+    .bar strong {
+      font-size: 26px;
+    }
+    .bar strong em {
+      font-size: 18px;
+    }
+    .bar span {
+      font-size: 14px;
+    }
+    .chord-note {
+      height: 100px;
+      margin: 0 0 -13px;
+    }
+    .chord-note svg {
+      width: 112px;
+      height: 112px;
+      margin-top: -3px;
+    }
+    .chord-note:before {
+      inset-block-start: 31px;
+      height: 35px;
+      background: repeating-linear-gradient(
+        #73776f 0 1px,
+        transparent 1px 8.615px
+      );
+    }
+    .lesson {
+      padding: 6px 2px 0;
+      font-size: 14px;
+      border-bottom: 0;
+      gap: 5px;
+      max-height: 68px;
+      overflow: auto;
+    }
+    .quick {
+      background: none;
+      padding: 0;
+    }
+    .quick button {
+      border: 1px solid #c8c2b4;
+      background: #fffdf8;
+      font-size: 14px;
+    }
+    .quick button[aria-pressed="true"] {
+      background: #ffebda;
+      border-color: #dc7049;
+      color: #812b13;
+    }
+    .quick button[aria-pressed="true"]:before {
+      content: "✓ ";
+    }
+    .dock {
+      position: static;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 2px 8px;
+      padding: 6px 12px;
+      margin: 0;
+      box-shadow: none;
+      justify-items: center;
+    }
+    .dock label {
+      grid-column: 2;
+      grid-row: 1;
+      display: flex;
+      font-size: 15px;
+      gap: 6px;
+    }
+    #tempo {
+      display: none;
+    }
+    #slower,
+    #faster {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      aspect-ratio: 1;
+      align-self: center;
+      grid-row: 1;
+    }
+    #slower {
+      grid-column: 1;
+      justify-self: end;
+    }
+    #faster {
+      grid-column: 3;
+      justify-self: start;
+    }
+    #play {
+      grid-column: 2;
+      grid-row: 2;
+      min-width: 110px;
+      min-height: 50px;
+      font-size: 17px;
+    }
+    #reset {
+      grid-column: 1;
+      grid-row: 2;
+      font-size: 14px;
+    }
+    #position,
+    #pulse {
+      display: block;
+      grid-column: 3;
+      grid-row: 2;
+      min-width: 0;
+      margin: 0;
+      font-size: 13px;
+    }
+    #position:has(+ #pulse:not(:empty)) {
+      visibility: hidden;
+    }
+    #audio-error:empty {
+      display: none;
+    }
+    dialog {
+      position: fixed;
+      inset: auto 0 0;
+      margin: 0 auto;
+      border: 0;
+      background: var(--paper);
+      color: var(--ink);
+      width: min(100%, 640px);
+      max-width: 100%;
+      max-height: 90dvh;
+      padding: 0 18px max(20px, env(safe-area-inset-bottom));
+      border-radius: 20px 20px 0 0;
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: #10151485;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      position: sticky;
+      top: 0;
+      background: var(--paper);
+      border-bottom: 1px solid var(--rule);
+      z-index: 1;
+      font-size: 18px;
+    }
+    #panel-body {
+      padding-top: 10px;
+    }
+    #panel-body > label,
+    #panel-body > label select {
+      display: block;
+      width: 100%;
+      margin: 6px 0;
+    }
+    #panel-body .strip {
+      gap: 4px 12px;
+    }
+    #panel-body .transport {
+      display: block;
+    }
+    #panel-body h3 {
+      margin-top: 12px;
+    }
+    #panel-body details {
+      padding: 6px 0;
+    }
+    #panel-body small {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    #panel-body .guide summary {
+      display: none;
+    }
+    #panel-body #study-credits {
+      display: block;
+      margin-top: 18px;
+    }
+    #panel-body a {
+      text-decoration: underline;
+    }
+  }
+}
+@media (max-width: 740px) and (max-height: 745px) {
+  #study {
+    gap: 3px;
+  }
+  #study .lesson {
+    display: none;
+  }
+  #study .sheet {
+    gap: 2px;
+    padding: 5px;
+  }
+  #study .dock {
+    padding: 2px 8px;
+  }
+  #study #prompt {
+    font-size: 13px;
+  }
+  #study .bar button {
+    padding: 2px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 240px;
+    grid-template-rows: 44px 44px minmax(0, 1fr) 46px 100px;
+    gap: 4px;
+  }
+  #study .selection {
+    grid-area: 1/1;
+  }
+  #study .mobile-head {
+    grid-area: 1/2;
+    justify-content: space-evenly;
+  }
+  #study .mobile-head a:not(.site-home),
+  #study .lesson {
+    display: none;
+  }
+  #study .sheet {
+    grid-area: 2/1/6/2;
+    padding: 4px;
+    min-height: 0;
+  }
+  #study .modes {
+    grid-area: 2/2;
+    padding: 0;
+  }
+  #study .quick {
+    grid-area: 4/2;
+  }
+  #study .quick button,
+  #study .modes button {
+    font-size: 13px;
+  }
+  #study .dock {
+    grid-area: 5/2;
+    padding: 2px;
+    gap: 0;
+    width: 100%;
+  }
+  #study #play {
+    min-width: 88px;
+    font-size: 15px;
+  }
+  #study #prompt {
+    grid-area: 3/2;
+    font-size: 13px;
+    overflow: auto;
+  }
+  #study .sheet .tabs {
+    width: auto;
+    order: 0;
+    flex: 1;
+  }
+  #study #written {
+    display: none;
+  }
+  #study #chart {
+    min-height: 140px;
+  }
+}
+@media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
+  #study {
+    .sheet > .strip:first-child {
+      gap: 0 6px;
+    }
+    #previous-chord,
+    #next-chord {
+      width: 44px;
+      min-width: 44px;
+      justify-content: center;
+      border: 0;
+      background: transparent;
+      align-items: center;
+      padding: 0;
+    }
+    #chart {
+      scroll-snap-type: y mandatory;
+      align-content: flex-start;
+      scrollbar-width: none;
+    }
+    .bar {
+      min-height: 100%;
+      align-items: stretch;
+    }
+    .bar button {
+      justify-content: center;
+      scroll-snap-align: start;
+    }
+    .bar button small {
+      top: 10px;
+    }
+    .bar button .chord-note {
+      margin: 0 0 -13px;
+    }
+    #current-chord {
+      font-size: 20px;
+    }
+    #written {
+      font-size: 11px;
+    }
+    .lesson {
+      min-height: 46px;
+    }
+    .sheet {
+      min-height: 291px;
+    }
+    #panel-body #undo-guide {
+      margin-top: 12px;
+    }
+  }
+}
+@media (max-width: 740px) and (min-height: 760px) {
+  #study .bar button b:not(.long) {
+    font-size: 29px;
+  }
+  #study .bar button strong {
+    font-size: 30px;
+  }
+  #study .bar button .chord-note {
+    margin: 6px 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study .sheet {
+    min-height: 0;
+  }
+  #study .tabs button {
+    font-size: 13px;
+  }
+  #study .bar button {
+    padding: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 370px) {
+  #study .bar button .chord-note {
+    margin: -10px 0 -18px;
+  }
+  #study .bar button strong {
+    font-size: 20px;
+  }
+  #study .bar b {
+    font-size: 19px;
+  }
+}
+
+/* Short browser windows, including Safari with its bars expanded. */
+@media (orientation: portrait) and (max-width: 740px) and (max-height: 640px) {
+  #study {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 44px 46px minmax(0, 1fr) 44px 56px;
+    gap: 3px;
+  }
+  #study .mobile-head {
+    grid-area: 1/2;
+  }
+  #study .mobile-head a,
+  #study #prompt.phone {
+    display: none !important;
+  }
+  #study .mobile-head button {
+    padding: 0 4px;
+    min-width: 44px;
+  }
+  #study .selection {
+    grid-area: 1/1;
+    min-width: 0;
+  }
+  #study .modes {
+    grid-area: 2/1/3/3;
+    padding: 1px;
+  }
+  #study .sheet {
+    grid-area: 3/1/4/3;
+    min-height: 0;
+  }
+  #study .quick {
+    grid-area: 4/1/5/3;
+  }
+  #study .dock {
+    grid-area: 5/1/6/3;
+    display: flex;
+    justify-content: space-evenly;
+    gap: 0;
+    padding: 2px 4px;
+    flex-wrap: nowrap;
+  }
+  #study #play {
+    min-width: 80px;
+    font-size: 14px;
+  }
+  #study #reset {
+    font-size: 13px;
+    padding: 0 2px;
+  }
+  #study #position,
+  #study #pulse {
+    display: none;
+  }
+  #study .dock label {
+    flex: none;
+    min-width: 0;
+    font-size: 13px;
+  }
+  #study #slower,
+  #study #faster {
+    width: 44px;
+  }
+  #study #chart {
+    min-height: 0;
+  }
+  #study .bar button .chord-note {
+    margin: -8px 0 -18px;
+  }
+  #study .bar strong {
+    font-size: 22px;
+  }
+  #study .bar b {
+    font-size: 20px;
+  }
+}
+@media (orientation: portrait) and (max-height: 540px) {
+  #study #written {
+    display: none;
+  }
+  #study .sheet > .strip:first-child {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  #study #current-chord {
+    display: none;
+  }
+  #study .sheet .tabs {
+    order: 0;
+    flex: 1;
+  }
+  #study .tabs button {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
+  #study #position,
+  #study #pulse {
+    white-space: nowrap;
+    letter-spacing: normal;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  /* Only the middle of the left edge needs room for the camera housing. */
+  #study {
+    padding-left: 10px;
+  }
+  #study .sheet {
+    overflow: hidden;
+  }
+  #study #chart {
+    margin-left: max(0px, calc(env(safe-area-inset-left) - 36px));
+  }
+  #study .system .chord-note svg {
+    transform: translateX(
+      clamp(0px, calc(env(safe-area-inset-left) - 36px), 24px)
+    );
+  }
+  #study .dock {
+    grid-template-columns: 64px minmax(0, 1fr) 82px;
+  }
+  #study #position {
+    font:
+      600 12px/1.3 system-ui,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  #study #play,
+  #study #reset {
+    padding-inline: 2px;
+    white-space: nowrap;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study #repeat {
+    white-space: nowrap;
+    padding-inline: 1px;
+  }
+  #study #repeat[aria-pressed="true"]::before {
+    content: none;
+  }
+}
+
+@media (max-width: 370px) and (min-height: 641px) {
+  #study .mobile-head i {display:none}
+  #study .mobile-head button {padding-inline:5px}
+}
+
+#study .dock {
+  border-radius: 20px;
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  background:
+    radial-gradient(ellipse 62% 80% at 10% -25%, #ffffff38, transparent 80%),
+    radial-gradient(ellipse 45% 75% at 98% 125%, #ffffff20, transparent 80%),
+    linear-gradient(175deg, #ffffff08, transparent 48%),
+    rgb(0 0 0 / 95%);
+  box-shadow:
+    inset 0 1px 1px #ffffff85, inset 0 -1px 1px #ffffff38,
+    inset 0 0 0 1px #ffffff24, inset 0 0 6px #ffffff0c,
+    0 4px 12px #33251424;
+}
+#study #play {
+  background-image: linear-gradient(#ffffff45, transparent 65%, #cb481615);
+  box-shadow: inset 0 1px 1px #ffffffad, inset 0 -1px 1px #a42e1666,
+    0 2px 6px #10090040;
+}
+#study :is(.modes, .tabs) button[aria-pressed='true'],
+#study .quick button {
+  background-image: linear-gradient(#ffffff29, transparent 70%);
+  box-shadow: inset 0 1px 1px #ffffff66, 0 1px 3px #3222101a;
+}
+#study .dock :is(#slower, #faster) {
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(155deg, #ffffff26, #ffffff0d 58%, #ffffff16);
+  box-shadow: inset 0 1px 1px #ffffff54, inset 0 -1px 1px #ffffff21;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+  #study .dock {
+    background-color: #0c0c0c;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  #study .dock, #study .dock :is(#slower, #faster, #play),
+  #study :is(.modes, .tabs, .quick) button[aria-pressed] {
+    background-image: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 740px) and (min-height: 700px) {
+  #study .dock {
+    padding-block: 6px;
+    row-gap: 4px;
+  }
+}
+
+#study .tabs button { line-height: 1.15; white-space: nowrap }
+#study .tabs button span {display:block; font-size:12px; font-weight:500; margin-bottom:2px}
+#study .tabs button b {display:block; font:inherit; font-weight:700}
