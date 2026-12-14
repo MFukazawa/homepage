@@ -254,15 +254,12 @@
     .quick button {
       border: 1px solid #c8c2b4;
       background: #fffdf8;
-      font-size: 14px;
+      font-size: 13px;
     }
     .quick button[aria-pressed="true"] {
       background: #ffebda;
       border-color: #dc7049;
       color: #812b13;
-    }
-    .quick button[aria-pressed="true"]:before {
-      content: "✓ ";
     }
     .dock {
       position: static;
@@ -656,9 +653,6 @@
     white-space: nowrap;
     padding-inline: 1px;
   }
-  #study #repeat[aria-pressed="true"]::before {
-    content: none;
-  }
 }
 
 @media (max-width: 370px) and (min-height: 641px) {
@@ -686,6 +680,7 @@
     0 2px 6px #10090040;
 }
 #study .quick button {
+  line-height: 1.2;
   background-image: linear-gradient(#ffffff29, transparent 70%);
   box-shadow: inset 0 1px 1px #ffffff66, 0 1px 3px #3222101a;
 }
@@ -874,9 +869,19 @@
 }
 #study .quick #interval-mode {
   flex: 1.25;
-  font-size: 13px;
-  white-space: nowrap;
 }
-#study .quick #interval-mode::before {
-  content: none;
+#study :is(.quick button, #interval-mode)[aria-pressed]::before {
+  content: "✓" / "";
+  display: inline-block;
+  margin-inline-end: 3px;
+  visibility: hidden;
+}
+#study :is(.quick button, #interval-mode)[aria-pressed="true"]::before {
+  visibility: visible;
+}
+@media (max-width: 350px) {
+  #study .quick button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
 }
