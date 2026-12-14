@@ -419,9 +419,6 @@
     align-content: center;
     gap: 6px;
   }
-  #study .quick #repeat {
-    grid-column: 1/-1;
-  }
   #study .quick button {
     font-size: 13px;
   }
@@ -861,4 +858,25 @@
   #study #play:has(#count-in:not([hidden])) ~ #pulse {
     display: none;
   }
+}
+
+#study .dock #interval-mode {
+  min-height: 44px;
+  padding-inline: 11px;
+  border: 1px solid #ffffff52;
+  border-radius: 10px;
+  background: #ffffff18;
+  white-space: nowrap;
+}
+#study .dock #interval-mode[aria-pressed="true"] {
+  border-color: #ff956e;
+  color: #ffc1a9;
+}
+#study .quick #interval-mode {
+  flex: 1.25;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#study .quick #interval-mode::before {
+  content: none;
 }

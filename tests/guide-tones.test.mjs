@@ -143,6 +143,7 @@ import {
   beatPlan,
   loopRange,
   readPractice,
+  practicePitches,
 } from '../src/projects/guide-tones/practice.ts';
 test('click stays on beats 2 and 4 across split bars', () => {
   const clicks = [
@@ -450,6 +451,26 @@ test('missing fixed degrees rest and altered fifths follow the chord', () => {
       .flat()
       .every((t) => Number.isFinite(t.step)),
   );
+});
+test('interval playback uses the chord root and the chosen target on slash chords', () => {
+  const [chord] = practiceChart(analyze('Cmaj7/E', 0, 0));
+  assert.notEqual(chord.bass % 12, chord.notes[0] % 12);
+  assert.deepEqual(practicePitches(chord, 3, 'root', true, true), {
+    backing: [chord.notes[0]],
+    target: chord.notes[3],
+  });
+  assert.deepEqual(practicePitches(chord, 0, 'root', true, true), {
+    backing: [chord.notes[0]],
+    target: undefined,
+  });
+  assert.deepEqual(practicePitches(chord, 0, 'root', false, true), {
+    backing: [],
+    target: chord.notes[0],
+  });
+  assert.deepEqual(practicePitches(chord, 3, 'chords', true, true).backing, [chord.bass, ...chord.voicing]);
+  assert.deepEqual(practicePitches(chord, 3, 'rootless', true, true).backing, chord.voicing);
+  assert.equal(readPractice('#chart=Cmaj7&backing=root').backing, 'root');
+  assert.equal(readPractice('#chart=Cmaj7&rootless=1').backing, 'rootless');
 });
 test('extension targets follow altered symbols and leave optional notes out of the backing', () => {
   const source = 'Dm7 | G7(♭9♭13) | Cm7 | Cmaj7♯11';

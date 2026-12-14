@@ -1,6 +1,6 @@
-import { syllable, toggleTrack } from './practice';
+import { syllable, toggleTrack, type BackingMode } from './practice';
 import { screenLock, installOffline } from './device';
-import { beatClock, beatPlan, loopRange, maxTempo, minTempo, readPractice } from './practice';
+import { beatClock, beatPlan, loopRange, maxTempo, minTempo, practicePitches, readPractice } from './practice';
 import { staff } from './notation';
 import { library } from './library';
 let original = 0,
@@ -517,14 +517,12 @@ async function listen(preview = false, count = true) {
         if (!withinChord) {
           plannedEnd = time + duration;
           releases = [];
-          if (checked('back') || preview) {
-            if (!checked('rootless'))
-              releases.push(tone(ctx, c.bass, time, duration));
-            for (const n of c.voicing)
-              releases.push(tone(ctx, n, time, duration));
-          }
-          if (checked('lead') && c.names[voice])
-            releases.push(tone(ctx, c.notes[voice], time, duration, true));
+          const { backing, target } = practicePitches(
+            c, voice, input('backing').value as BackingMode,
+            checked('back') || preview, checked('lead'),
+          );
+          for (const pitch of backing) releases.push(tone(ctx, pitch, time, duration));
+          if (target !== undefined) releases.push(tone(ctx, target, time, duration, true));
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
           for (const release of releases) release(plannedEnd);
@@ -615,14 +613,30 @@ for (const id of ['start', 'end', 'loop'])
     cursor = first();
     draw();
   };
-for (const id of ['back', 'lead', 'rootless'])
+let regularBacking: Exclude<BackingMode, 'root'> = 'chords';
+for (const id of ['back', 'lead', 'backing'])
   el(id).onchange = () => {
+    if (id === 'backing') {
+      const mode = input('backing').value as BackingMode;
+      if (mode === 'root') {
+        input('back').checked = true;
+        input('lead').checked = true;
+      } else {
+        regularBacking = mode;
+      }
+    }
     const muted = !checked('back') && !checked('lead');
     input('play').disabled = muted;
     const resume = playing && !muted;
     stop();
     if (resume) void listen(false, false);
   };
+const intervalMode = el('interval-mode');
+intervalMode.onclick = () => {
+  const backing = el('backing') as HTMLSelectElement;
+  backing.value = backing.value === 'root' ? regularBacking : 'root';
+  backing.dispatchEvent(new Event('change', { bubbles: true }));
+};
 const speed = input('speed');
 const tempo = input('tempo');
 tempo.oninput = () => {
@@ -700,7 +714,6 @@ window.addEventListener('pointercancel', () => finishDrag(true));
 const flags = [
   'back',
   'lead',
-  'rootless',
   'loop',
   'hide',
   'count',
@@ -709,6 +722,7 @@ const flags = [
   'solfege',
 ];
 const values = [
+  'backing',
   'key',
   'part',
   'tempo',
@@ -779,6 +793,8 @@ function applyPractice(hash: string) {
   if (!checked('lead') && !checked('back')) input('lead').checked = true;
   input('play').disabled = false;
   input('speed').value = input('tempo').value;
+  input('backing').value = state.backing;
+  if (state.backing !== 'root') regularBacking = state.backing;
   input('metro').value = state.mode;
   syncMetronome();
   selectInstrument(p.get('instrument') || input('instrument').value);
@@ -957,7 +973,7 @@ el('try-guide').onclick = () => {
     count: '1',
     back: '1',
     lead: '1',
-    rootless: '0',
+    backing: 'chords',
     hide: '0',
     roman: '1',
     connect: '1',
@@ -998,6 +1014,7 @@ const placeSelectors = () => {
   closePanel();
   (phone.matches ? el('instrument-slot') : instrumentLabel).append(instrument);
   (phone.matches ? el('written-key-slot') : writtenKeyLabel).append(keyControl);
+  (phone.matches ? el('repeat') : within('.tempo-control')).before(intervalMode);
   requestAnimationFrame(() => {
     layout();
     mark(cursor);
@@ -1081,6 +1098,11 @@ function syncPhone() {
     .forEach((b) =>
       b.setAttribute('aria-pressed', String(checked(b.dataset.toggle!))),
     );
+  const intervalActive = input('backing').value === 'root';
+  intervalMode.setAttribute('aria-pressed', String(intervalActive));
+  const backingLabel = intervalActive ? t('Root', 'ルート') : t('Chords', '伴奏');
+  el('back-label').textContent = backingLabel;
+  within('[data-toggle="back"]').textContent = backingLabel;
   el('repeat').setAttribute('aria-pressed', String(checked('loop')));
   el('repeat').textContent = checked('loop')
     ? '↻ ' + number('start') + '–' + number('end')

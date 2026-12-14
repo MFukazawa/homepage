@@ -11,6 +11,28 @@ export function loopRange(a: number, b: number, bars: number) {
   const bound = (n: number) => Math.max(1, Math.min(bars, Math.trunc(n) || 1));
   return [bound(Math.min(a, b)), bound(Math.max(a, b))];
 }
+export type BackingMode = 'chords' | 'root' | 'rootless';
+
+export function practicePitches(
+  chord: { notes: number[]; names: string[]; bass: number; voicing: number[] },
+  voice: number,
+  mode: BackingMode,
+  back: boolean,
+  lead: boolean,
+) {
+  let backing: number[] = [];
+  if (back) {
+    if (mode === 'root') backing = [chord.notes[0]];
+    else if (mode === 'rootless') backing = chord.voicing;
+    else backing = [chord.bass, ...chord.voicing];
+  }
+  const pitch = chord.notes[voice];
+  // The root and target can be the same note in interval practice.
+  const unison = mode === 'root' && backing.includes(pitch);
+  const target = lead && chord.names[voice] && !unison ? pitch : undefined;
+  return { backing, target };
+}
+
 export function readPractice(hash: string) {
   const p = new URLSearchParams(hash.replace(/^#/, ''));
   const int = (key: string, min: number, max: number, fallback: number) => {
@@ -21,8 +43,13 @@ export function readPractice(hash: string) {
   };
   const chart = p.get('chart') || '';
   if (!chart || chart.length > 6000) return;
+  const backing = p.get('backing');
+  const backingMode: BackingMode = backing === 'root' || backing === 'rootless' || backing === 'chords'
+    ? backing
+    : p.get('rootless') === '1' ? 'rootless' : 'chords';
   return {
     chart,
+    backing: backingMode,
     title: (p.get('title') || '').slice(0, 120),
     original: int('original', 0, 11, 0),
     voice: int('voice', 0, 8, 1),

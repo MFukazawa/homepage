@@ -220,9 +220,15 @@ const metroOptions = [
   </section>
   <div class="transport" role="group" aria-label={t('Practice controls','練習設定')}>
     <div class="strip"><h3>{t('Accompaniment','伴奏')}</h3>
-      <label><input id="back" type="checkbox" checked/> {t('Chords','伴奏')}</label>
+      <label><input id="back" type="checkbox" checked/> <span id="back-label">{t('Chords','伴奏')}</span></label>
       <label><input id="lead" type="checkbox" checked/> {t('Example','お手本')}</label>
-      <label><input id="rootless" type="checkbox"/> {t('Rootless chords','ルートを抜いて練習')}</label>
+      <label>{t('Backing sound','伴奏の音')}
+        <select id="backing">
+          <option value="chords">{t('Full chords','コード全体')}</option>
+          <option value="root">{t('Root + target','ルート＋練習する音')}</option>
+          <option value="rootless">{t('Rootless chords','ルートなしのコード')}</option>
+        </select>
+      </label>
     </div>
     <div class="strip"><h3>{t('Loop','反復')}</h3>
       <label><input id="loop" type="checkbox"/> {t('Loop bars','くり返す')}</label>
@@ -255,6 +261,9 @@ const metroOptions = [
   <div class="dock">
     <button id="play"><span id="play-label">{t('▶ Play','▶ 再生')}</span><span id="count-in" aria-hidden="true" hidden></span></button>
     <button id="reset">{t('Restart','最初から')}</button>
+    <button type="button" id="interval-mode" aria-label={t('Root + target', 'ルートと練習する音だけ')} aria-pressed="false">
+      {t('Root + target', 'ルート＋音')}
+    </button>
     <div class="tempo-control">
       <div class="metro-picker">
         <select id="metro" class="metro-trigger" aria-label={t('Metronome','メトロノーム')}>
