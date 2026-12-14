@@ -1,27 +1,42 @@
+type StaffTone = { name: string; step: number };
+
+const staffX = 73;
+const noteheadRadius = 5;
+const secondOffset = 12;
+
+export function layoutNoteheads(tones: StaffTone[], bassClef = false) {
+  // C3 sits five diatonic steps above the bottom ledger line in bass clef.
+  const clefOffset = bassClef ? 5 : 0;
+  const notes = tones.map(({ name, step }) => ({
+    name,
+    y: 54 - 4 * (step + clefOffset),
+    x: staffX,
+  }));
+  const top = notes[notes.length - 1].y;
+  const bottom = notes[0].y;
+  const up = (top + bottom) / 2 > 30;
+  // Start on the stem side and alternate columns through each run of seconds.
+  // A third or wider interval starts a fresh run.
+  const ordered = up ? notes : [...notes].reverse();
+  let previousY = Infinity;
+  let displaced = false;
+  for (const note of ordered) {
+    displaced = Math.abs(note.y - previousY) === 4 && !displaced;
+    if (displaced) note.x += up ? secondOffset : -secondOffset;
+    previousY = note.y;
+  }
+  return { notes, top, bottom, up };
+}
+
 export function staff(
-  tones: { name: string; step: number }[],
+  tones: StaffTone[],
   target: string,
   beats: number,
   bassClef = false,
 ) {
-  // C3 sits five diatonic steps above the bottom ledger line in bass clef.
-  if (bassClef) tones = tones.map((t) => ({ ...t, step: t.step + 5 }));
-  const top = 54 - 4 * tones[tones.length - 1].step;
-  const bottom = 54 - 4 * tones[0].step;
+  const { notes, top, bottom, up } = layoutNoteheads(tones, bassClef);
   const columns: number[] = [];
-  const notes = tones.map(({ name, step }, i) => {
-    const y = 54 - 4 * step;
-    const accidental = name.slice(1);
-    let column = 0;
-    if (accidental) {
-      while (columns[column] !== undefined && columns[column] - y < 20)
-        column++;
-      columns[column] = y;
-    }
-    const displaced = i > 0 && step - tones[i - 1].step === 1;
-    return { name, y, accidental, column, displaced };
-  });
-  const x = 73;
+  const accidentalX = Math.min(...notes.map((note) => note.x)) - 10;
   const width = 104;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', [0, -18, width, 104].join(' '));
@@ -61,56 +76,53 @@ export function staff(
   for (let line = 54; line <= bottom; line += 8) ledger(line);
   for (let line = 6; line >= top; line -= 8) ledger(line);
   function ledger(y: number) {
+    const reaching = notes.filter((note) => y >= 54 ? note.y >= y : note.y <= y);
+    const left = Math.min(staffX, ...reaching.map((note) => note.x)) - 10;
+    const right = Math.max(staffX, ...reaching.map((note) => note.x)) + 11;
     shape('path', {
-      d: 'M' + (x - 10) + ' ' + y + 'h21',
+      d: 'M' + left + ' ' + y + 'H' + right,
       stroke: 'currentColor',
       'stroke-width': 1.3,
     });
   }
-  const up = (top + bottom) / 2 > 30;
   if (beats < 4) {
     shape('path', {
       d: up
-        ? 'M' + (x + 5) + ' ' + bottom + 'V' + (top - 18)
-        : 'M' + (x - 5) + ' ' + top + 'V' + (bottom + 18),
+        ? 'M' + (staffX + noteheadRadius) + ' ' + bottom + 'V' + (top - 18)
+        : 'M' + (staffX - noteheadRadius) + ' ' + top + 'V' + (bottom + 18),
       stroke: 'currentColor',
       'stroke-width': 1.6,
     });
   }
-  for (const { name, y, accidental, column, displaced } of notes) {
+  for (const { name, y, x: cx } of notes) {
     const active = name === target;
     const color = active ? '#cc4505' : '#173c39';
-    const cx = x + (displaced ? (up ? 10 : -10) : 0);
-    if (accidental)
+    const accidental = name.slice(1);
+    if (accidental) {
+      let column = 0;
+      while (columns[column] !== undefined && columns[column] - y < 20)
+        column++;
+      columns[column] = y;
       shape('text', {
-        x: x - 10 - column * 11 - (displaced && !up ? 7 : 0),
+        x: accidentalX - column * 11,
         y: y + (accidental.includes('♭') ? 3 : 6),
         'text-anchor': 'end',
         'font-size': 18,
         'font-family': 'serif',
         fill: color,
       }).textContent = accidental;
-    if (active)
-      shape('ellipse', {
-        cx,
-        cy: y,
-        rx: 8,
-        ry: 6,
-        fill: 'none',
-        stroke: color,
-        'stroke-width': 1,
-        class: 'target',
-      });
-    shape('ellipse', {
+    }
+    const notehead = shape('ellipse', {
       cx,
       cy: y,
-      rx: 5,
+      rx: noteheadRadius,
       ry: 3,
       transform: 'rotate(-14 ' + cx + ' ' + y + ')',
       stroke: color,
-      'stroke-width': active ? 2.8 : 1.9,
+      'stroke-width': 1.9,
       fill: beats === 1 ? color : 'var(--paper,white)',
     });
+    if (active) notehead.classList.add('target');
   }
   return svg;
 }

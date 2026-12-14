@@ -1,3 +1,6 @@
+export const minTempo = 40;
+export const maxTempo = 300;
+
 export function beatPlan(beats: number, offset: number, mode: string) {
   return Array.from({ length: beats }, (_, i) => ({
     beat: offset + i + 1,
@@ -22,12 +25,12 @@ export function readPractice(hash: string) {
     chart,
     title: (p.get('title') || '').slice(0, 120),
     original: int('original', 0, 11, 0),
-    voice: int('voice', 0, 2, 1),
+    voice: int('voice', 0, 8, 1),
     key: int('key', 0, 11, 0),
     part: [0, 2, 7, 9].includes(Number(p.get('part')))
       ? Number(p.get('part'))
       : 0,
-    tempo: int('tempo', 40, 200, 90),
+    tempo: int('tempo', minTempo, maxTempo, 90),
     start: int('start', 1, 64, 1),
     end: int('end', 1, 64, 64),
     mode: ['all', 'swing'].includes(p.get('metro') || '')
@@ -44,11 +47,16 @@ export function syllable(note: string, ja: boolean) {
     : ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'];
   return names['CDEFGAB'.indexOf(note[0])] + note.slice(1);
 }
-export const practiceModes = {
-  listen: { back: true, lead: true, count: false },
-  sing: { back: false, lead: true, count: true },
-  play: { back: true, lead: false, count: true },
-};
+// The phone always keeps at least one practice track audible.
+export function toggleTrack(
+  back: boolean,
+  lead: boolean,
+  track: 'back' | 'lead',
+) {
+  return track === 'back'
+    ? { back: !back, lead: lead || back }
+    : { back: back || lead, lead: !lead };
+}
 
 // One interval at a time, so live BPM edits apply at the next beat boundary.
 export function beatClock(start: number) {

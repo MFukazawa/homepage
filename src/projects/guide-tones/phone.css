@@ -42,8 +42,7 @@
       #study-credits,
       #feedback,
       #fallback,
-      #song-title,
-      #exercise
+      #song-title
     ),
     .sheet > .notation-options,
     .sheet > .help {
@@ -55,7 +54,6 @@
     }
     .mobile-head,
     .selection,
-    .modes,
     .quick,
     .dock {
       flex: none;
@@ -128,22 +126,39 @@
       display: flex;
       align-items: center;
     }
-    #playing-title {
+    #playing-title,
+    #playing-title-compact {
       text-overflow: ellipsis;
       overflow: hidden;
       white-space: nowrap;
     }
+    #playing-title-compact {
+      display: none;
+    }
     #instrument {
       width: 100%;
     }
-    .modes,
+    #written-key-slot {
+      flex: 0 0 60px;
+    }
+    #written-key-slot:has(#concert-key-hint:not([hidden])) {
+      flex-basis: 68px;
+    }
+    #written-key-slot #written-key {
+      width: 100%;
+      padding: 5px 22px 5px 8px;
+      background-position: right 7px center;
+      font-weight: 600;
+    }
+    #pick-song {
+      flex-grow: 1.5;
+    }
     .quick {
       gap: 4px;
       background: #e8e5da;
       border-radius: 10px;
       padding: 3px;
     }
-    .modes button,
     .quick button {
       flex: 1;
       border: 0;
@@ -151,17 +166,6 @@
       padding: 4px;
       background: transparent;
       font-size: 15px;
-    }
-    .modes button[aria-pressed="true"] {
-      color: white;
-      background: var(--ink);
-    }
-    #prompt {
-      font-size: 14px;
-      justify-content: center;
-      text-align: center;
-      min-height: 24px;
-      color: #833117;
     }
     .sheet {
       flex: 1;
@@ -185,12 +189,7 @@
       width: 100%;
       gap: 2px;
     }
-    .tabs button {
-      font-size: 15px;
-      min-height: 44px;
-      min-width: 0;
-      padding: 0;
-    }
+
     #chart {
       flex: 1;
       min-height: 180px;
@@ -275,34 +274,9 @@
       box-shadow: none;
       justify-items: center;
     }
-    .dock label {
-      grid-column: 2;
-      grid-row: 1;
-      display: flex;
-      font-size: 15px;
-      gap: 6px;
-    }
-    #tempo {
-      display: none;
-    }
-    #slower,
-    #faster {
-      display: flex !important;
-      align-items: center;
-      justify-content: center;
-      width: 48px;
-      aspect-ratio: 1;
-      align-self: center;
-      grid-row: 1;
-    }
-    #slower {
-      grid-column: 1;
-      justify-self: end;
-    }
-    #faster {
-      grid-column: 3;
-      justify-self: start;
-    }
+    .tempo-control {grid-column:1/-1; grid-row:1; width:100%; padding-inline:8px}
+    #tempo {flex:1; width:0}
+    #speed {min-height:44px}
     #play {
       grid-column: 2;
       grid-row: 2;
@@ -410,9 +384,6 @@
   #study .dock {
     padding: 2px 8px;
   }
-  #study #prompt {
-    font-size: 13px;
-  }
   #study .bar button {
     padding: 2px 0;
   }
@@ -421,7 +392,7 @@
   #study {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 240px;
-    grid-template-rows: 44px 44px minmax(0, 1fr) 46px 100px;
+    grid-template-rows: 44px minmax(0, 1fr) 100px;
     gap: 4px;
   }
   #study .selection {
@@ -436,23 +407,26 @@
     display: none;
   }
   #study .sheet {
-    grid-area: 2/1/6/2;
+    grid-area: 2/1/4/2;
     padding: 4px;
     min-height: 0;
   }
-  #study .modes {
-    grid-area: 2/2;
-    padding: 0;
-  }
   #study .quick {
-    grid-area: 4/2;
+    grid-area: 2/2;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(2, minmax(44px, 64px));
+    align-content: center;
+    gap: 6px;
   }
-  #study .quick button,
-  #study .modes button {
+  #study .quick #repeat {
+    grid-column: 1/-1;
+  }
+  #study .quick button {
     font-size: 13px;
   }
   #study .dock {
-    grid-area: 5/2;
+    grid-area: 3/2;
     padding: 2px;
     gap: 0;
     width: 100%;
@@ -460,11 +434,6 @@
   #study #play {
     min-width: 88px;
     font-size: 15px;
-  }
-  #study #prompt {
-    grid-area: 3/2;
-    font-size: 13px;
-    overflow: auto;
   }
   #study .sheet .tabs {
     width: auto;
@@ -524,9 +493,6 @@
     .sheet {
       min-height: 291px;
     }
-    #panel-body #undo-guide {
-      margin-top: 12px;
-    }
   }
 }
 @media (max-width: 740px) and (min-height: 760px) {
@@ -544,9 +510,7 @@
   #study .sheet {
     min-height: 0;
   }
-  #study .tabs button {
-    font-size: 13px;
-  }
+
   #study .bar button {
     padding: 0;
   }
@@ -568,14 +532,13 @@
   #study {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 44px 46px minmax(0, 1fr) 44px 56px;
+    grid-template-rows: 44px minmax(0, 1fr) 44px 56px;
     gap: 3px;
   }
   #study .mobile-head {
     grid-area: 1/2;
   }
-  #study .mobile-head a,
-  #study #prompt.phone {
+  #study .mobile-head a {
     display: none !important;
   }
   #study .mobile-head button {
@@ -586,19 +549,17 @@
     grid-area: 1/1;
     min-width: 0;
   }
-  #study .modes {
-    grid-area: 2/1/3/3;
-    padding: 1px;
-  }
+  #study #playing-title {display: none}
+  #study #playing-title-compact {display: block}
   #study .sheet {
-    grid-area: 3/1/4/3;
+    grid-area: 2/1/3/3;
     min-height: 0;
   }
   #study .quick {
-    grid-area: 4/1/5/3;
+    grid-area: 3/1/4/3;
   }
   #study .dock {
-    grid-area: 5/1/6/3;
+    grid-area: 4/1/5/3;
     display: flex;
     justify-content: space-evenly;
     gap: 0;
@@ -622,10 +583,7 @@
     min-width: 0;
     font-size: 13px;
   }
-  #study #slower,
-  #study #faster {
-    width: 44px;
-  }
+  #study .tempo-control {flex: 1; max-width:320px;}
   #study #chart {
     min-height: 0;
   }
@@ -654,9 +612,7 @@
     order: 0;
     flex: 1;
   }
-  #study .tabs button {
-    font-size: 13px;
-  }
+
 }
 
 @media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
@@ -732,17 +688,9 @@
   box-shadow: inset 0 1px 1px #ffffffad, inset 0 -1px 1px #a42e1666,
     0 2px 6px #10090040;
 }
-#study :is(.modes, .tabs) button[aria-pressed='true'],
 #study .quick button {
   background-image: linear-gradient(#ffffff29, transparent 70%);
   box-shadow: inset 0 1px 1px #ffffff66, 0 1px 3px #3222101a;
-}
-#study .dock :is(#slower, #faster) {
-  padding: 0;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: linear-gradient(155deg, #ffffff26, #ffffff0d 58%, #ffffff16);
-  box-shadow: inset 0 1px 1px #ffffff54, inset 0 -1px 1px #ffffff21;
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
   #study .dock {
@@ -752,8 +700,8 @@
   }
 }
 @media (forced-colors: active), (prefers-contrast: more) {
-  #study .dock, #study .dock :is(#slower, #faster, #play),
-  #study :is(.modes, .tabs, .quick) button[aria-pressed] {
+  #study .dock, #study #play,
+  #study .quick button[aria-pressed] {
     background-image: none;
     box-shadow: none;
     backdrop-filter: none;
@@ -767,6 +715,150 @@
   }
 }
 
-#study .tabs button { line-height: 1.15; white-space: nowrap }
-#study .tabs button span {display:block; font-size:12px; font-weight:500; margin-bottom:2px}
-#study .tabs button b {display:block; font:inherit; font-weight:700}
+@media (orientation: landscape) and (max-height:500px) {
+  #study #target-voice {width:0; padding-left:6px;}
+  #study .tempo-control {gap:5px; padding-inline:4px;}
+}
+
+#study .metro-picker {
+  position: relative;
+  flex: none;
+  color: #ff956e;
+}
+#study .metro-picker:has(option[value="off"]:checked) {
+  color: white;
+}
+#study .metro-picker svg {
+  position: absolute;
+  top: 14px;
+  left: 7px;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+#study .dock .metro-trigger {
+  appearance: none;
+  color: inherit;
+  color-scheme: dark;
+  background: #ffffff18;
+  border: 1px solid #ffffff52;
+  border-radius: 10px;
+  height: 44px;
+  padding: 0 8px 0 30px;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+  text-align: center;
+  text-align-last: center;
+}
+#study .metro-trigger:not([hidden]) .metro-labels {
+  display: grid;
+  align-items: center;
+}
+#study .metro-labels > span {
+  grid-area: 1 / 1;
+}
+#study .metro-size {
+  visibility: hidden;
+}
+#study #metro-menu {
+  position: fixed;
+  inset: auto auto var(--metro-bottom) clamp(8px, var(--metro-left), calc(100% - 184px));
+  box-sizing: border-box;
+  width: 176px;
+  margin: 0;
+  font: 600 14px system-ui, sans-serif;
+  padding: 6px;
+  color: #fffdf6;
+  background: #1b1918;
+  border: 1px solid #ffffff33;
+  border-radius: 16px;
+  box-shadow: 0 8px 28px #0006;
+}
+#study #metro-label {
+  display: block;
+  margin: 5px 8px 6px;
+  color: #d6cbc4;
+  font-size: 12px;
+}
+#study #metro-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+#study #metro-menu button:hover {
+  background: #ffffff18;
+}
+#study #metro-menu button[aria-pressed="true"] {
+  color: #ffc1a9;
+  background: #ff956e24;
+}
+#study #metro-menu button[aria-pressed="true"]::after {
+  content: "✓" / "";
+}
+#study #metro-menu button:focus-visible {
+  outline-offset: -2px;
+}
+#study #metro option {
+  background: #181818;
+  color: white;
+}
+#study .tempo-control #tempo {flex-shrink:1; min-width:44px}
+@media (orientation:landscape) and (max-height:500px), (max-width:740px) and (max-height:640px) {
+  #study .tempo-control label {display:none}
+  #study .tempo-control {gap:4px; padding-inline:2px}
+  #study #speed {width:44px}
+  #study .dock .metro-trigger {font-size:13px; padding-right:6px}
+}
+
+@media (max-width: 740px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study .progression-overview {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  #study #progression-path {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #study #progression-path li {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+  }
+  #study #progression-path li + li::before {
+    content: "→ " / "";
+    color: var(--dim);
+  }
+  #study #progression-path [aria-current="step"] {
+    flex-shrink: 0;
+    max-width: 35%;
+    color: var(--ink);
+    font-weight: 750;
+  }
+  #study #overview-position {
+    flex: none;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  #study #position,
+  #study #play:has(#count-in:not([hidden])) ~ #pulse {
+    display: none;
+  }
+}

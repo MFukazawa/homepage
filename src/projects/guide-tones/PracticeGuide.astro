@@ -9,15 +9,15 @@ const lessons = [0, 9, 2, 7].map(part => {
   const [nextRoot, to] = b.names.map(n => ja ? syllable(n, true) : n);
   const steps = ja ? [
     ['ルートを歌おう', `「再生」を押して4拍数えたら、${root}、${nextRoot}の順に4拍ずつ歌ってみよう。これがコードの土台になる音、ルートです。`],
-    ['真ん中のボタンで半音下がろう', `「伴奏」をオンに。真ん中を選び、${a.chord}で${from}を4拍伸ばして、${b.chord}の1拍目で${to}に下がろう。最初のコードの7度から、次のコードの3度へつながります。`],
-    ['右のボタンで同じ音を伸ばそう', `${held}を歌ったまま伴奏を聴こう。同じ音でも、${a.chord}では3度、${b.chord}では7度。真ん中と右は、コードの響きを決める音をなめらかにつないだ、別々のメロディーです。`],
-    ['次の音を先に思い浮かべよう', `真ん中に戻り、お手本をオフに。${from}を歌いながら、次の${to}を頭の中で鳴らしてみよう。お手本を戻して答え合わせ！`],
+    ['7度から半音下がろう', `「伴奏」をオンに。「7度からつなぐ」を選び、${a.chord}で${from}を4拍伸ばして、${b.chord}の1拍目で${to}に下がろう。最初のコードの7度から、次のコードの3度へつながります。`],
+    ['「3度からつなぐ」で同じ音を伸ばそう', `${held}を歌ったまま伴奏を聴こう。同じ音でも、${a.chord}では3度、${b.chord}では7度。この2つは、コードの響きを決める音をなめらかにつないだ、別々のメロディーです。`],
+    ['次の音を先に思い浮かべよう', `「7度からつなぐ」に戻り、お手本をオフに。${from}を歌いながら、次の${to}を頭の中で鳴らしてみよう。お手本を戻して答え合わせ！`],
     ['2音からソロを作ろう', `楽器で${from}を2拍伸ばし、3拍目と4拍目に好きな音を1音ずつ入れて、次の小節の頭で${to}に着地しよう。`],
   ] : [
     ['Sing the roots', `Press Play. After four clicks, sing ${root} for four beats, then ${nextRoot} for four beats. These are the roots.`],
-    ['Middle button · Move down a half step', `Turn on Chords. Choose the middle button. Hold ${from} over ${a.chord}, then sing ${to} on beat one of ${b.chord}. You just moved from a 7th to a 3rd.`],
-    ['Right button · Hold one note', `Keep singing ${held} as the chord changes. It’s the 3rd of ${a.chord} and the 7th of ${b.chord}. The middle and right buttons each follow a different melody through the guide tones. A note’s job can change while you hold it.`],
-    ['Hear the next note first', `Return to the middle button. Mute the example and keep the chords playing. While singing ${from}, imagine ${to} and land on it on beat one. Turn the example back on to check.`],
+    ['Move down a half step', `Turn on Chords. Choose “Voice leading from 7th”. Hold ${from} over ${a.chord}, then sing ${to} on beat one of ${b.chord}. You just moved from a 7th to a 3rd.`],
+    ['Hold one note', `Choose “Voice leading from 3rd”. Keep singing ${held} as the chord changes. It’s the 3rd of ${a.chord} and the 7th of ${b.chord}. The two voice-leading options each follow a different melody through the guide tones. A note’s job can change while you hold it.`],
+    ['Hear the next note first', `Return to “Voice leading from 7th”. Mute the example and keep the chords playing. While singing ${from}, imagine ${to} and land on it on beat one. Turn the example back on to check.`],
     ['Turn two notes into a solo', `Play ${from} for two beats. Add a note on beat three and another on beat four. Land on ${to} as the chord changes. Try new notes in between.`],
   ];
   return {part, steps};
@@ -25,11 +25,16 @@ const lessons = [0, 9, 2, 7].map(part => {
 ---
 <details class="guide" name="guide-tools">
   <summary>{ja ? 'コードの変わり目を歌ってみよう' : 'How to hear the changes'}</summary>
-  <p>{ja ? '矢印は「今の音 → 次の音」。真ん中と右を聴き比べて、音が動くときと同じ音を伸ばすときの違いを感じてみよう。' : 'Each arrow shows the current note and the next one. Compare the middle and right buttons. Can you hear which melody moves and which stays still?'}</p>
   <div class="demo">
-    <button type="button" id="try-guide">{ja ? '試してみる' : 'Try it'}</button>
-    <span>{ja ? '2小節を60 BPMで反復します。準備ができたら「再生」を押しましょう。' : 'Sets up a two-bar loop at 60 BPM. Press Play when you’re ready.'}</span>
+    <button type="button" id="try-guide">{ja ? '1分で練習' : 'One-minute practice'}</button>
+    <span>{ja ? 'オレンジの音を聴いてから、自分で歌ったり吹いたりしてみよう。' : 'Hear the orange notes, then sing or play them yourself.'}</span>
   </div>
+  <p>{ja ? '「3度」なら、どのコードでも3度を歌います。「3度からつなぐ」なら、最初は3度。次は近くの音につなぐので、7度になることもあります。矢印は「今の音 → 次の音」です。' : 'Choose “3rd” to play the third of every chord. Choose “Voice leading from 3rd” to start on a third and follow a smooth melody. Your next note might be a seventh. The arrow shows where to go next.'}</p>
+  <ul class="audio-tips">
+    <li>{ja ? '伴奏＋お手本で、オレンジの音を聴こう。' : 'Turn on Chords and Example to hear the orange notes against the harmony.'}</li>
+    <li>{ja ? '伴奏だけで、自分で歌ったり吹いたりしよう。' : 'Leave only Chords on to sing or play the notes yourself.'}</li>
+    <li>{ja ? '音を確かめたいときは、お手本だけで聴こう。' : 'Use Example alone to check the melody by ear.'}</li>
+  </ul>
   {lessons.map(({part, steps}) => (
   <ol data-lesson-part={part} hidden={part !== 0}>
     {steps.map(([heading, instruction]) => (
@@ -42,8 +47,9 @@ const lessons = [0, 9, 2, 7].map(part => {
 
   .guide p {max-width: 68ch; line-height: 1.6;}
   .guide summary {font-weight: 600;}
-  .demo {display:flex; align-items:center; gap:.85rem; margin:.5rem 0 1rem;}
-  #study .demo button {background:#22231f; color:white; flex:none; padding-inline:1.25rem;}
+  .demo {display:grid; justify-items:start; gap:.5rem; margin:.5rem 0 1rem;}
+  #study .demo button {background:#22231f; color:white; min-height:44px; padding-inline:1rem; white-space:nowrap;}
+  .audio-tips {list-style: disc; padding-left: 1.4rem; line-height: 1.5; margin-block: 1rem;}
   .guide ol {list-style: decimal; padding-left: 1.4rem; max-width: 68ch; line-height: 1.6;}
   .guide li {margin: .6rem 0 .95rem; padding-left: .3rem;}
   .guide li::marker {color: #a23e0c; font-weight: 700;}

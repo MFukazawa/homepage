@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze, parse } from '../src/projects/guide-tones/music.ts';
+import { layoutNoteheads } from '../src/projects/guide-tones/notation.ts';
 
 const cadence = 'Dm7 | G7 | Cmaj7';
 test('guide tones and roots resolve through a ii–V–I', () => {
@@ -195,6 +196,8 @@ test('practice fragment preserves sharps, plus signs, Japanese titles and sax se
     ],
     [chart, title, 9, 0, 137, 2, 3, 'swing'],
   );
+  assert.equal(readPractice('#chart=G7&tempo=300').tempo, 300);
+  assert.equal(readPractice('#chart=G7&tempo=301').tempo, 90);
   assert.equal(readPractice('#chart=G7&tempo=9000&key=-2').tempo, 90);
   assert.equal(readPractice('#chart=' + 'x'.repeat(6001)), undefined);
 });
@@ -221,10 +224,7 @@ test('I sits one whole step below ii across all keys and written parts', () => {
     }
 });
 
-import {
-  syllable,
-  practiceModes,
-} from '../src/projects/guide-tones/practice.ts';
+import { syllable, toggleTrack } from '../src/projects/guide-tones/practice.ts';
 test('fixed do follows the written sax notes and keeps accidentals', () => {
   for (const [part, pair] of [
     [0, ['ド', 'シ']],
@@ -238,22 +238,16 @@ test('fixed do follows the written sax notes and keeps accidentals', () => {
   }
   assert.equal(syllable('B♭', true), 'シ♭');
 });
-test('listen, sing and play presets provide audible practice cues', () => {
-  assert.deepEqual(practiceModes.listen, {
-    back: true,
-    lead: true,
-    count: false,
-  });
-  assert.deepEqual(practiceModes.sing, {
-    back: false,
-    lead: true,
-    count: true,
-  });
-  assert.deepEqual(practiceModes.play, {
-    back: true,
-    lead: false,
-    count: true,
-  });
+test('audio controls support both tracks or either one alone without going silent', () => {
+  const both = { back: true, lead: true };
+  const chords = { back: true, lead: false };
+  const example = { back: false, lead: true };
+  assert.deepEqual(toggleTrack(true, true, 'lead'), chords);
+  assert.deepEqual(toggleTrack(true, true, 'back'), example);
+  assert.deepEqual(toggleTrack(true, false, 'back'), example);
+  assert.deepEqual(toggleTrack(false, true, 'lead'), chords);
+  assert.deepEqual(toggleTrack(false, true, 'back'), both);
+  assert.deepEqual(toggleTrack(true, false, 'lead'), both);
 });
 
 test('French horn links preserve the F part', () => {
@@ -396,7 +390,7 @@ test('Central Park West keeps 40 quarter beats including the six split bars', ()
     11,
     true,
   );
-  for (const bpm of [40, 60, 90, 120, 200]) {
+  for (const bpm of [40, 60, 90, 120, 200, 300]) {
     const clock = beatClock(0);
     const starts = [];
     for (const c of chart) {
@@ -420,4 +414,139 @@ test('tempo changes within count-ins and sustained chords use the next beat', ()
   );
   clock.resume(10);
   assert.equal(clock.advance(60), 10.01);
+});
+
+import { drills, practiceChart } from '../src/projects/guide-tones/music.ts';
+test('fixed roles stay distinct from smooth lines, including saved choices', () => {
+  const c = practiceChart(analyze('Dm7 | G7 | Cmaj7', 0, 0));
+  assert.deepEqual(
+    c.map((x) => x.names[3]),
+    ['F', 'B', 'E'],
+  );
+  assert.deepEqual(
+    c.map((x) => x.names[4]),
+    ['A', 'D', 'G'],
+  );
+  assert.deepEqual(
+    c.map((x) => x.names[5]),
+    ['C', 'F', 'B'],
+  );
+  assert.deepEqual(
+    c.map((x) => x.names[2]),
+    ['F', 'F', 'E'],
+  );
+  for (let i = 0; i < 6; i++)
+    assert.equal(readPractice('#chart=Cmaj7&voice=' + i).voice, i);
+});
+test('missing fixed degrees rest and altered fifths follow the chord', () => {
+  const c = practiceChart(analyze('G7sus4 | C6 | Dm7b5 | Gaug', 0, 0));
+  assert.equal(c[0].names[3], '');
+  assert.equal(c[1].names[5], '');
+  assert.equal(c[2].names[4], 'A♭');
+  assert.equal(c[3].names[4], 'D♯');
+  assert.deepEqual(writtenLine(c, 3, 0)[0], c[0].tones);
+  assert.ok(
+    writtenLine(practiceChart(analyze('C | F | G', 0, 0)), 5, 0)
+      .flat()
+      .every((t) => Number.isFinite(t.step)),
+  );
+});
+test('extension targets follow altered symbols and leave optional notes out of the backing', () => {
+  const source = 'Dm7 | G7(♭9♭13) | Cm7 | Cmaj7♯11';
+  const chart = practiceChart(analyze(source, 0, 0));
+  assert.deepEqual(chart.map((c) => c.names[6]), ['E', 'A♭', 'D', 'D']);
+  assert.equal(chart[1].names[8], 'E♭');
+  assert.equal(chart[3].names[7], 'F♯');
+  assert.equal(chart[2].practiceExtensions[0].added, true);
+  assert.equal(chart[1].practiceExtensions[0].added, false);
+  assert.equal(chart[1].practiceExtensions[2].added, false);
+  assert.ok(!chart[2].tones.some((tone) => tone.name === 'D'));
+  assert.ok(writtenLine(chart, 6, 0)[2].some((tone) => tone.name === 'D'));
+  assert.deepEqual(chart[2].voicing, analyze('Cm7', 0, 0)[0].voicing);
+  const alto = practiceChart(analyze(source, 0, 9));
+  assert.equal(alto[2].names[6], 'B');
+  assert.equal(alto[2].notes[6], chart[2].notes[6]);
+  for (let voice = 6; voice <= 8; voice++)
+    assert.equal(readPractice('#chart=Cm7&voice=' + voice).voice, voice);
+});
+test('G7 with the ninth alternates notehead columns through F, G, A, and B', () => {
+  const chart = practiceChart(analyze(cadence, 0, 0));
+  const tones = writtenLine(chart, 6, 0)[1];
+  const { notes } = layoutNoteheads(tones);
+  assert.deepEqual(notes.map(({ name }) => name), ['F', 'G', 'A', 'B', 'D']);
+  const [f, g, a, b, d] = notes;
+  assert.equal(f.x, a.x);
+  assert.equal(g.x, b.x);
+  assert.ok(g.x - f.x >= 12);
+  assert.equal(d.x, f.x);
+  assert.equal(f.y - g.y, 4);
+  assert.equal(g.y - a.y, 4);
+  assert.equal(a.y - b.y, 4);
+});
+
+test('a run of seconds alternates from the stem end in either clef', () => {
+  const tones = [
+    { name: 'F', step: 3 },
+    { name: 'G', step: 4 },
+    { name: 'A', step: 5 },
+    { name: 'B', step: 6 },
+  ];
+  const treble = layoutNoteheads(tones);
+  const bass = layoutNoteheads(tones, true);
+  assert.equal(treble.up, true);
+  assert.equal(bass.up, false);
+  assert.equal(treble.notes[0].x, bass.notes[3].x);
+  assert.equal(treble.notes[1].x - treble.notes[0].x, 12);
+  assert.equal(bass.notes[3].x - bass.notes[2].x, 12);
+  for (const { notes } of [treble, bass]) {
+    for (let i = 1; i < notes.length; i++) {
+      assert.equal(Math.abs(notes[i].x - notes[i - 1].x), 12);
+      assert.equal(notes[i - 1].y - notes[i].y, 4);
+    }
+  }
+  assert.deepEqual(bass.notes.map((note) => note.y), treble.notes.map((note) => note.y - 20));
+});
+
+test('ordinary stacks of thirds stay in one column', () => {
+  const [{ tones }] = analyze('Cmaj7', 0, 0);
+  const { notes } = layoutNoteheads(tones);
+  assert.equal(new Set(notes.map(({ x }) => x)).size, 1);
+});
+
+test('chromatic drills span exactly one octave in every key for all six targets', () => {
+  for (const [text, delta] of [
+    [drills.up, 1],
+    [drills.down, -1],
+    [drills.minorUp, 1],
+    [drills.minorDown, -1],
+  ]) {
+    for (let k = 0; k < 12; k++)
+      for (const part of [0, 2, 7, 9]) {
+        const c = practiceChart(analyze(text, k, part));
+        assert.equal(c.length, 13);
+        for (let i = 1; i < c.length; i++)
+          for (let v = 0; v < 6; v++) {
+            assert.equal(c[i].notes[v] - c[i - 1].notes[v], delta);
+            assert.ok(c[i].tones.some((t) => t.name === c[i].names[v]));
+          }
+      }
+  }
+  assert.deepEqual(
+    analyze(drills.coltrane, 0, 0)
+      .filter((c) => c.quality === 'maj7')
+      .map((c) => c.names[0]),
+    ['C', 'A♭', 'E', 'C'],
+  );
+});
+
+test('both minor chromatic drills use minor thirds and minor sevenths', () => {
+  for (const drill of [drills.minorUp, drills.minorDown]) {
+    const chart = practiceChart(analyze(drill, 0, 0));
+    assert.equal(chart[0].chord, 'Cm7');
+    assert.equal(chart.at(-1).chord, 'Cm7');
+    for (const { notes } of chart) {
+      assert.equal(notes[3] - notes[0], 3);
+      assert.equal(notes[5] - notes[0], 10);
+    }
+  }
 });

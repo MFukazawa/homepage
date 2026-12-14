@@ -22,7 +22,11 @@ const shapes = {
   '6': [4, 7, 9],
   m6: [3, 7, 9],
   '69': [4, 7, 9, 14],
+  '11': [4, 7, 10, 14, 17],
   m11: [3, 7, 10, 14, 17],
+  maj11: [4, 7, 11, 14, 17],
+  m13: [3, 7, 10, 14, 17, 21],
+  maj13: [4, 7, 11, 14, 21],
   '7sus4': [5, 7, 10],
   '7alt': [4, 8, 10, 13],
   '7#9': [4, 7, 10, 15],
@@ -53,6 +57,26 @@ function pitchOf(name: string) {
     (name.length - 1) * (name[1] === 'b' || name[1] === '♭' ? -1 : 1)
   );
 }
+export const extensionDegrees = [9, 11, 13] as const;
+const naturalExtensions = { 9: 14, 11: 17, 13: 21 };
+const extensionDegree = (interval: number) => interval <= 15 ? 9 : interval <= 18 ? 11 : 13;
+const baseQualities = (Object.keys(shapes) as (keyof typeof shapes)[])
+  .sort((a, b) => b.length - a.length);
+
+function chordShape(quality: string) {
+  for (const base of baseQualities) {
+    if (!quality.startsWith(base)) continue;
+    const suffix = quality.slice(base.length);
+    if (!/^(?:(?:add|[b#])(?:9|11|13))*$/.test(suffix)) continue;
+    const [third, fifth, seventh, ...extra] = shapes[base];
+    const extensions = new Map(extra.map((interval) => [extensionDegree(interval), interval]));
+    for (const [, modifier, degree] of suffix.matchAll(/(add|[b#])(9|11|13)/g)) {
+      const role = Number(degree) as keyof typeof naturalExtensions;
+      extensions.set(role, naturalExtensions[role] + (modifier === 'b' ? -1 : modifier === '#' ? 1 : 0));
+    }
+    return { third, fifth, seventh, sixth: base.includes('6'), extensions };
+  }
+}
 export function parse(input: string, library = false) {
   const bars = input
     .trim()
@@ -74,19 +98,20 @@ export function parse(input: string, library = false) {
       if (rest.length || (slash !== undefined && !/^[A-G][b#]?$/.test(slash)))
         throw Error(String(index + 1));
       const match = /^([A-Ga-g])([#b]?)(.*)$/.exec(
-        token.replaceAll('♭', 'b').replaceAll('♯', '#').replace('ø7', 'm7b5'),
+        token.replace('ø7', 'm7b5'),
       );
-      if (!match || !Object.hasOwn(shapes, match[3]))
-        throw Error(String(index + 1));
+      const quality = match?.[3].replace(/\(((?:(?:add|[b#])(?:9|11|13))+)\)/g, '$1');
+      const shape = quality === undefined ? undefined : chordShape(quality);
+      if (!match || quality === undefined || !shape) throw Error(String(index + 1));
       const degree = letters.indexOf(match[1].toUpperCase());
       const offset = match[2] === 'b' ? -1 : match[2] ? 1 : 0;
-      const quality = match[3] as keyof typeof shapes;
       const offsetInBar = elapsed;
       elapsed += lengths[position];
       return {
         degree,
         offset,
         quality,
+        shape,
         bar: index + 1,
         offsetInBar,
         slash,
@@ -97,6 +122,20 @@ export function parse(input: string, library = false) {
 }
 
 // Manual charts default to concert C. Only the written part gets the sax offset.
+const chromaticRoots = 'C Db D Eb E F Gb G Ab A Bb B C'.split(' ');
+function chromatic(quality: 'maj7' | 'm7', descending = false) {
+  const roots = descending ? [...chromaticRoots].reverse() : chromaticRoots;
+  return roots.map(root => root + quality).join('|');
+}
+
+export const drills = {
+  coltrane: 'Cmaj7 Eb7|Abmaj7 B7|Emaj7|Dm7 G7|Cmaj7',
+  up: chromatic('maj7'),
+  down: chromatic('maj7', true),
+  minorUp: chromatic('m7'),
+  minorDown: chromatic('m7', true),
+};
+
 export function analyze(
   input: string,
   key: number,
@@ -105,6 +144,13 @@ export function analyze(
   library = false,
 ) {
   const written = mod(key + part);
+  const compact = input.replace(/\s*\|\s*/g, '|').trim();
+  const direction =
+    compact === drills.up || compact === drills.minorUp
+      ? 1
+      : compact === drills.down || compact === drills.minorDown
+        ? -1
+        : 0;
   let previous: number[] = [];
   const tonic = letters.indexOf(keys[original][0]);
   return parse(input, library).map((event) => {
@@ -113,14 +159,15 @@ export function analyze(
     const root =
       natural[event.degree] + event.offset + distance(key - original);
     const offset = distance(root - key - natural[degree]);
-    const [third, fifth, seventh, ...extra] = shapes[quality];
+    const { third, fifth, seventh, sixth, extensions } = event.shape;
+    const extra = [...extensions.values()];
     // Function belongs to the interval in the chord, even if its printed
     // name is simplified (for example, the diminished seventh of G is E).
     const guide = [
       { pitch: root + third, role: third === 5 ? 4 : 3 },
       {
         pitch: root + seventh,
-        role: seventh === fifth ? 5 : quality.includes('6') ? 6 : 7,
+        role: seventh === fifth ? 5 : sixth ? 6 : 7,
       },
     ];
     // Choose the pairing with the least total movement, keeping both voices distinct.
@@ -144,7 +191,13 @@ export function analyze(
     // Anchor the register at the tonic so ii–V–I always outlines +2, +7, 0.
     // Keep the tonic within A2–Ab3 for singing. Guide tones move independently.
     const tonicMidi = 45 + mod(key - 45);
-    const rootMidi = tonicMidi + natural[degree] + offset;
+    const rootMidi = direction
+      ? tonicMidi + (direction < 0 ? 12 : 0) + direction * (event.bar - 1)
+      : tonicMidi + natural[degree] + offset;
+    if (direction) {
+      notes[1] = rootMidi + seventh;
+      notes[2] = rootMidi + third;
+    }
     notes[0] = rootMidi;
     previous = notes;
     const numeral = third === 3 ? roman[degree].toLowerCase() : roman[degree];
@@ -160,8 +213,8 @@ export function analyze(
       0,
       third === 5 ? 3 : 2,
       4,
-      quality.includes('6') ? 5 : 6,
-      ...extra.map((n) => (n <= 15 ? 8 : n <= 18 ? 10 : 12)),
+      sixth ? 5 : 6,
+      ...Array.from(extensions.keys(), (degree) => degree - 1),
     ];
     // Prefer the original scale degree, but compare enharmonic roots as
     // whole chords so a D♭m7 becomes C♯m7 with a correctly spelled third.
@@ -190,6 +243,21 @@ export function analyze(
       a.filter(difficult).length <= b.filter(difficult).length ? a : b,
     );
     const labels = best.map(readable);
+    const writtenRootLetter = letters.indexOf(labels[0][0]) - letters.indexOf(keys[written][0]);
+    const practiceExtensions = extensionDegrees.map((role) => {
+      const specified = extensions.get(role);
+      const natural = naturalExtensions[role];
+      // An unqualified altered dominant leaves a choice of tensions.
+      const interval = specified ?? natural + (quality.startsWith('7alt') ? (role === 11 ? 1 : -1) : 0);
+      return {
+        name: specified === undefined
+          ? readable(spell(writtenRootLetter + role - 1, root + part + interval, written))
+          : labels[intervals.indexOf(specified)],
+        midi: rootMidi + interval,
+        added: specified === undefined,
+        alteration: accidental(interval - natural),
+      };
+    });
     const names = voices.map((v) => labels[intervals.indexOf(v.pitch - root)]);
     const writtenMidi = rootMidi + (part === 9 ? -3 : part);
     // Position the displayed letter, including octave crossings after respelling.
@@ -227,16 +295,35 @@ export function analyze(
       ...event,
       tones,
       notes,
+      practiceExtensions,
+      fixed: [
+        third === 5 ? null : { name: labels[1], midi: rootMidi + third },
+        { name: labels[2], midi: rootMidi + fifth },
+        seventh === fifth || sixth
+          ? null
+          : { name: labels[3], midi: rootMidi + seventh },
+      ],
       roles: voices.map((v) => v.role),
       names,
-      chord: names[0] + quality.replace('b', '♭').replace('#', '♯') + tail,
-      numeral: accidental(offset) + numeral + suffix.replace('b', '♭'),
+      chord: names[0] + quality.replaceAll('b', '♭').replaceAll('#', '♯') + tail,
+      numeral: accidental(offset) + numeral + suffix.replaceAll('b', '♭').replaceAll('#', '♯'),
       bass,
       voicing,
     };
   });
 }
 export type Chart = ReturnType<typeof analyze>;
+
+// Preserve the original root and two guide indices in saved links.
+// An empty name denotes a rest. Added extensions only sound in the target line.
+export function practiceChart(chart: Chart): Chart {
+  return chart.map((c) => ({
+    ...c,
+    names: [...c.names, ...c.fixed.map((t) => t?.name ?? ''), ...c.practiceExtensions.map((t) => t.name)],
+    notes: [...c.notes, ...c.fixed.map((t) => t?.midi ?? 0), ...c.practiceExtensions.map((t) => t.midi)],
+    roles: [...c.roles, 3, 5, 7, ...extensionDegrees],
+  }));
+}
 
 // Choose a single octave for the entire selected line. Other chord tones may
 // invert to fit the staff, but never independently wrap the highlighted note.
@@ -248,17 +335,23 @@ export function writtenLine(
 ) {
   const steps = chart.map((c) => {
     const name = c.names[voice];
+    if (!name) return null;
     const midi = c.notes[voice] + part;
     return (
       letters.indexOf(name[0]) +
       7 * Math.round((midi - 60 - pitchOf(name)) / 12)
     );
   });
-  const center = (Math.min(...steps) + Math.max(...steps)) / 2;
+  const sounding = steps.filter((step): step is number => step !== null);
+  const center = sounding.length
+    ? (Math.min(...sounding) + Math.max(...sounding)) / 2
+    : 0;
   const middle = bassClef ? 0 : 5;
   const shift = 7 * Math.round((middle - center) / 7);
   return chart.map((c, i) => {
-    const target = steps[i] + shift;
+    const step = steps[i];
+    if (step === null) return c.tones;
+    const target = step + shift;
     const occupied = new Set([target]);
     const result = [{ name: c.names[voice], step: target }];
     for (const tone of c.tones) {

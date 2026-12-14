@@ -1,18 +1,20 @@
-import { syllable, practiceModes } from './practice';
+import { syllable, toggleTrack } from './practice';
 import { screenLock, installOffline } from './device';
-import { beatClock, beatPlan, loopRange, readPractice } from './practice';
+import { beatClock, beatPlan, loopRange, maxTempo, minTempo, readPractice } from './practice';
 import { staff } from './notation';
 import { library } from './library';
 let original = 0,
   imported = false;
-import { analyze, keys, writtenLine, introChart } from './music';
+import { analyze, keys, writtenLine, introChart, practiceChart } from './music';
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
 const checked = (id: string) => input(id).checked;
 const number = (id: string) => Number(input(id).value);
 const t = (en: string, ja: string) =>
   document.documentElement.lang === 'ja' ? ja : en;
-const tabs = document.querySelectorAll<HTMLButtonElement>('#study [data-line]');
+let previousSetup = '';
+let exerciseHeard = false;
+const targetMenu = el('target-voice') as HTMLSelectElement;
 let source = input('tune').value;
 let chart = analyze(source, 0, 0);
 let voice = matchMedia('(max-width: 740px)').matches ? 0 : 1,
@@ -28,6 +30,11 @@ const first = () =>
 const last = () => (checked('loop') ? number('end') : bars());
 
 function role(c: (typeof chart)[number], line = voice) {
+  const degree = c.roles[line];
+  if (degree >= 9) {
+    const extension = c.practiceExtensions[line - 6];
+    return extension.alteration + t(degree + 'th', degree + '度');
+  }
   return [
     t('root', 'ルート'),
     '2',
@@ -36,7 +43,7 @@ function role(c: (typeof chart)[number], line = voice) {
     t('5th', '5度'),
     t('6th', '6度'),
     t('7th', '7度'),
-  ][c.roles[line] - 1];
+  ][degree - 1];
 }
 function nextIndex(index: number) {
   if (chart[index + 1]?.bar <= last()) return index + 1;
@@ -46,28 +53,20 @@ function mark(index: number) {
   const current = chart[index];
   el('current-chord').textContent = current.chord;
   const next = chart[nextIndex(index)];
-  tabs.forEach((tab, i) => {
-    if (checked('hide')) {
-      tab.textContent =
-        i === 0
-          ? t('Root', 'ルート')
-          : t(
-              'From ' + role(chart[first()], i),
-              role(chart[first()], i) + 'から',
-            );
-      return;
-    }
-    const path = (now: string, after?: string) =>
-      after ? now + ' → ' + after : now;
+  const path = (now: string, after?: string) =>
+    after ? now + ' → ' + after : now;
+  const preview = el('path-preview');
+  preview.replaceChildren();
+  if (!checked('hide')) {
     const heading = document.createElement('span');
-    heading.textContent =
-      i === 0
-        ? t('Root', 'ルート')
-        : path(role(current, i), next && role(next, i));
+    heading.textContent = path(role(current), next && role(next));
     const pitches = document.createElement('b');
-    pitches.textContent = path(current.names[i], next?.names[i]);
-    tab.replaceChildren(heading, pitches);
-  });
+    pitches.textContent = path(
+      current.names[voice] || '—',
+      next && (next.names[voice] || '—'),
+    );
+    preview.append(heading, pitches);
+  } else preview.textContent = t('Hidden', '非表示');
   cursor = index;
   input('previous-chord').disabled = index === 0;
   input('next-chord').disabled = index === chart.length - 1;
@@ -84,20 +83,48 @@ function mark(index: number) {
     if (box.top < frame.top || box.bottom > frame.bottom)
       region.scrollTop += box.top - frame.top - 4;
   }
-  el('position').textContent =
-    t('Bar ', '小節 ') + chart[index].bar + ' / ' + bars();
+  const barPosition = t('Bar ', '小節 ') + chart[index].bar + ' / ' + bars();
+  el('position').textContent = barPosition;
+  el('overview-position').textContent = barPosition;
+  const pathStart = chart.length <= 4 ? 0 : Math.max(0, Math.min(index - 1, chart.length - 3));
+  const pathEnd = Math.min(chart.length, pathStart + (chart.length <= 4 ? 4 : 3));
+  const pathItems = chart.slice(pathStart, pathEnd).map((chord, offset) => {
+    const item = document.createElement('li');
+    item.textContent = chord.chord;
+    item.title = chord.chord;
+    if (pathStart + offset === index) item.setAttribute('aria-current', 'step');
+    return item;
+  });
+  el('progression-path').replaceChildren(...pathItems);
 }
 function draw() {
   for (const lesson of document.querySelectorAll<HTMLElement>(
     '[data-lesson-part]',
   ))
     lesson.hidden = lesson.dataset.lessonPart !== input('part').value;
-  const written = keys[(number('key') + number('part')) % 12];
+  const concert = number('key');
+  const part = number('part');
+  const written = (concert + part) % keys.length;
+  input('written-key').value = String(written);
+  const hint = el('concert-key-hint');
+  hint.hidden = part === 0;
+  hint.textContent = part === 0 ? '' : t('Concert ', '実音 ') + keys[concert];
   el('written').textContent =
-    t('Written in ', '楽譜のキー ') + written + ' · 4/4';
-  tabs.forEach((tab, i) =>
-    tab.setAttribute('aria-pressed', String(i === voice)),
-  );
+    t('Written in ', '楽譜のキー ') + keys[written] + ' · 4/4';
+  const start = chart[first()];
+  for (const [position, line] of [1, 2]
+    .sort((a, b) => start.roles[a] - start.roles[b])
+    .entries()) {
+    const option = targetMenu.options[4 + position];
+    option.value = String(line);
+    const pitch = checked('hide') ? '' : ' · ' + start.names[line];
+    option.textContent =
+      t(
+        'Voice leading from ' + role(start, line),
+        role(start, line) + 'からつなぐ',
+      ) + pitch;
+  }
+  targetMenu.value = String(voice);
   const region = el('chart');
   region.replaceChildren();
   const bassClef = input('instrument').value === 'euphonium';
@@ -129,11 +156,18 @@ function draw() {
             : amount === 7
               ? t('5th', '5度')
               : amount + t(' st', '半音');
-    const label = !i
-      ? ''
-      : delta === 0
-        ? t('— hold', '— 保持')
-        : (delta > 0 ? '↗ ' : '↘ ') + movement;
+    const rest = !c.names[voice];
+    const movementLabel = rest
+      ? t('Rest', '休み')
+      : !i || !chart[i - 1].names[voice]
+        ? ''
+        : delta === 0
+          ? t('— hold', '— 保持')
+          : (delta > 0 ? '↗ ' : '↘ ') + movement;
+    const added = c.practiceExtensions[voice - 6]?.added;
+    const label = added
+      ? [movementLabel, t('Optional', '追加音')].filter(Boolean).join(' · ')
+      : movementLabel;
     const add = (tag: string, text: string) => {
       const node = document.createElement(tag);
       node.textContent = text;
@@ -167,8 +201,11 @@ function draw() {
     if (!checked('hide'))
       pair.append(staff(writtenChords[i], c.names[voice], c.beats, bassClef));
     button.append(pair);
-    const labelNode = add('strong', checked('hide') ? '?' : c.names[voice]);
-    if (checked('solfege') && !checked('hide')) {
+    const labelNode = add(
+      'strong',
+      checked('hide') ? '?' : c.names[voice] || '—',
+    );
+    if (!rest && checked('solfege') && !checked('hide')) {
       const kana = document.createElement('em');
       kana.textContent = syllable(
         c.names[voice],
@@ -201,7 +238,21 @@ function explain(index: number) {
     return;
   }
   const name = b.names[voice];
-  if (!a) {
+  if (!name) {
+    tip.textContent = t(
+      b.chord + ' has no ' + role(b) + '. Rest here.',
+      b.chord + 'には' + role(b) + 'がないので、ここは休みです。',
+    );
+    return;
+  }
+  if (b.practiceExtensions[voice - 6]?.added) {
+    tip.textContent = t(
+      name + ' is an optional ' + role(b) + ' over ' + b.chord + '. The backing chord stays the same.',
+      name + 'は' + b.chord + 'に重ねる' + role(b) + 'の練習音です。伴奏のコードはそのままです。',
+    );
+    return;
+  }
+  if (!a?.names[voice]) {
     tip.textContent = t(
       'Start on ' +
         name +
@@ -300,7 +351,9 @@ function layout() {
 new ResizeObserver(layout).observe(el('chart'));
 function refresh(reset = false) {
   stop();
-  chart = analyze(source, number('key'), number('part'), original, imported);
+  chart = practiceChart(
+    analyze(source, number('key'), number('part'), original, imported),
+  );
   if (reset) {
     for (const id of ['start', 'end']) {
       el(id).replaceChildren(
@@ -315,7 +368,7 @@ function refresh(reset = false) {
   }
   draw();
 }
-function load(text: string, key = original, fromLibrary = imported) {
+function load(text: string, key = original, fromLibrary = imported, leaveLesson = false) {
   try {
     analyze(text, key, 0, key, fromLibrary);
   } catch (error) {
@@ -326,6 +379,7 @@ function load(text: string, key = original, fromLibrary = imported) {
       ) + (error as Error).message;
     return false;
   }
+  if (leaveLesson) finishGuidedPractice();
   original = key;
   imported = fromLibrary;
   el('original').textContent = ' · ' + keys[key];
@@ -337,17 +391,21 @@ function load(text: string, key = original, fromLibrary = imported) {
   return true;
 }
 el('apply').onclick = () => {
-  if (load(input('source').value)) input('tune').value = '';
+  if (load(input('source').value, original, imported, true)) input('tune').value = '';
 };
-el('tune').onchange = () => load(input('tune').value, 0, false);
-tabs.forEach(
-  (tab, i) =>
-    (tab.onclick = () => {
-      voice = i;
-      refresh();
-    }),
-);
-for (const id of ['key', 'part']) el(id).onchange = () => refresh();
+el('tune').onchange = () => {
+  const preset = input('tune').value;
+  if (load(preset, 0, false, true)) input('tune').value = preset;
+};
+targetMenu.onchange = () => {
+  voice = Number(targetMenu.value);
+  refresh();
+};
+el('written-key').onchange = () => {
+  const concert = (number('written-key') - number('part') + keys.length) % keys.length;
+  input('key').value = String(concert);
+  refresh();
+};
 for (const id of ['roman', 'hide', 'connect', 'solfege'])
   el(id).onchange = draw;
 
@@ -359,7 +417,14 @@ function stop() {
   playing = false;
   screenLock(false);
   el('pulse').textContent = '';
-  el('play').textContent = t('▶ Play', '▶ 再生');
+  showCountIn();
+  el('play-label').textContent = t('▶ Play', '▶ 再生');
+  syncExerciseInstruction();
+}
+function showCountIn(beat?: number) {
+  const count = el('count-in');
+  count.hidden = beat === undefined;
+  count.textContent = beat === undefined ? '' : t('In ', '準備 ') + beat;
 }
 function tone(
   ctx: AudioContext,
@@ -415,13 +480,17 @@ async function listen(preview = false, count = true) {
     }
     playing = !preview;
     screenLock(playing && checked('awake'));
-    if (playing) el('play').textContent = t('Ⅱ Pause', 'Ⅱ 一時停止');
+    if (playing) {
+      el('play-label').textContent = t('Ⅱ Pause', 'Ⅱ 一時停止');
+      syncExerciseInstruction();
+    }
     if (!preview && (cursor < first() || chart[cursor].bar > last()))
       mark(first());
     let index = cursor;
     const clock = beatClock(ctx.currentTime + 0.04);
     let intro = count && !preview && checked('count') ? 4 : 0;
     let withinChord = 0;
+    let lastPlayed = -1;
     let plannedEnd = 0;
     let releases: ReturnType<typeof tone>[] = [];
     const events: {
@@ -454,7 +523,7 @@ async function listen(preview = false, count = true) {
             for (const n of c.voicing)
               releases.push(tone(ctx, n, time, duration));
           }
-          if (checked('lead'))
+          if (checked('lead') && c.names[voice])
             releases.push(tone(ctx, c.notes[voice], time, duration, true));
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
@@ -479,7 +548,15 @@ async function listen(preview = false, count = true) {
       }
       while (events.length && events[0].time <= now) {
         const e = events.shift()!;
-        if (e.index !== undefined) mark(e.index);
+        if (e.index !== undefined) {
+          if (previousSetup && !exerciseHeard && e.index === 0 && lastPlayed === chart.length - 1) {
+            exerciseHeard = true;
+            syncExerciseInstruction();
+          }
+          lastPlayed = e.index;
+          mark(e.index);
+        }
+        if (!preview) showCountIn(e.intro ? e.beat : undefined);
         if (!preview)
           el('pulse').textContent =
             (e.intro ? t('In ', '準備 ') : chart[cursor].bar + ' · ') + e.beat;
@@ -546,13 +623,30 @@ for (const id of ['back', 'lead', 'rootless'])
     stop();
     if (resume) void listen(false, false);
   };
-el('tempo').oninput = () => (el('speed').textContent = input('tempo').value);
+const speed = input('speed');
+const tempo = input('tempo');
+tempo.oninput = () => {
+  speed.value = tempo.value;
+};
+speed.onfocus = () => speed.select();
+speed.oninput = () => {
+  speed.value = speed.value.normalize('NFKC').replace(/\D/g, '');
+  if (+speed.value >= minTempo && +speed.value <= maxTempo) tempo.value = speed.value;
+};
+speed.onblur = () => {
+  if (speed.value) tempo.value = speed.value;
+  speed.value = tempo.value;
+  save();
+};
+speed.onkeydown = (event) => {
+  if (event.key === 'Enter') speed.blur();
+};
 window.addEventListener('pagehide', stop);
 let skipClick = false;
 refresh(true);
 
 library((text, key, title) => {
-  if (!load(text, key, true)) return false;
+  if (!load(text, key, true, true)) return false;
   input('key').value = String(key);
   input('tune').value = '';
   el('song-title').textContent = title;
@@ -642,7 +736,7 @@ function snapshot() {
 }
 function save() {
   try {
-    localStorage.setItem('guide-practice', snapshot());
+    localStorage.setItem('guide-practice', previousSetup || snapshot());
     localStorage.setItem('guide-shortcuts', String(checked('shortcuts')));
   } catch {}
 }
@@ -684,8 +778,9 @@ function applyPractice(hash: string) {
     if (p.has(id)) input(id).value = p.get(id)!;
   if (!checked('lead') && !checked('back')) input('lead').checked = true;
   input('play').disabled = false;
-  el('speed').textContent = input('tempo').value;
+  input('speed').value = input('tempo').value;
   input('metro').value = state.mode;
+  syncMetronome();
   selectInstrument(p.get('instrument') || input('instrument').value);
   const [a, b] = loopRange(state.start, state.end, bars());
   input('start').value = String(a);
@@ -693,6 +788,48 @@ function applyPractice(hash: string) {
   cursor = first();
   refresh();
 }
+const metro = el('metro') as HTMLSelectElement;
+const metroTrigger = el('metro-trigger');
+const metroMenu = el('metro-menu');
+const metroChoices = metroMenu.querySelectorAll<HTMLButtonElement>('[data-metro]');
+
+function syncMetronome() {
+  el('metro-value').textContent = metro.selectedOptions[0]?.textContent ?? '';
+  for (const choice of metroChoices) {
+    choice.setAttribute('aria-pressed', String(choice.dataset.metro === metro.value));
+  }
+}
+
+if (typeof metroMenu.showPopover === 'function') {
+  metro.hidden = true;
+  metroMenu.hidden = false;
+  metroTrigger.hidden = false;
+  metroMenu.addEventListener('beforetoggle', (event) => {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    const rect = metroTrigger.getBoundingClientRect();
+    metroMenu.style.setProperty('--metro-left', `${rect.left}px`);
+    metroMenu.style.setProperty('--metro-bottom', `${window.innerHeight - rect.top + 8}px`);
+  });
+  metroMenu.addEventListener('toggle', () => {
+    if (metroMenu.matches(':popover-open')) {
+      metroMenu.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (metroMenu.matches(':popover-open')) metroMenu.hidePopover();
+  });
+  for (const choice of metroChoices) {
+    choice.onclick = () => {
+      metro.value = choice.dataset.metro!;
+      metro.dispatchEvent(new Event('change', { bubbles: true }));
+      metroMenu.hidePopover();
+      metroTrigger.focus({ preventScroll: true });
+    };
+  }
+}
+metro.onchange = syncMetronome;
+syncMetronome();
+
 const phone = matchMedia(
   '(max-width:740px), (max-height:500px) and (max-width:1024px)',
 );
@@ -700,12 +837,13 @@ const panel = el('panel') as HTMLDialogElement;
 const instrument = el('instrument') as HTMLSelectElement;
 restore();
 window.addEventListener('hashchange', () => {
+  finishGuidedPractice();
   restore();
   syncPhone();
 });
 el('study').addEventListener('change', save);
 el('study').addEventListener('click', (e) => {
-  if ((e.target as Element).closest('[data-line],#apply,#use-chart')) save();
+  if ((e.target as Element).closest('#apply,#use-chart')) save();
 });
 el('share').onclick = async () => {
   const link = new URL(location.href);
@@ -753,11 +891,18 @@ document.addEventListener('keydown', (e) => {
     l: () => el('loop').click(),
     h: () => el('hide').click(),
     m: () => {
-      input('metro').value = input('metro').value === 'off' ? 'swing' : 'off';
+      metro.value = metro.value === 'off' ? 'swing' : 'off';
+      syncMetronome();
     },
-    '1': () => tabs[0].click(),
-    '2': () => tabs[1].click(),
-    '3': () => tabs[2].click(),
+    ...Object.fromEntries(
+      Array.from(targetMenu.options, (_, i) => [
+        String(i + 1),
+        () => {
+          targetMenu.selectedIndex = i;
+          targetMenu.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+      ]),
+    ),
     arrowleft: () => step(-1),
     arrowright: () => step(1),
   };
@@ -775,13 +920,32 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-let previousSetup = '';
+function syncExerciseInstruction() {
+  if (!previousSetup) return;
+  let instruction = playing
+    ? t('Listen to the orange notes.', 'オレンジの音を聴こう。')
+    : t('Press Play and listen to the orange notes.', '「再生」でオレンジの音を聴こう。');
+  if (!checked('lead') && checked('back')) {
+    instruction = t('Sing or play the orange notes with the chords.', '伴奏に合わせて、オレンジの音を歌うか吹いてみよう。');
+  } else if (exerciseHeard) {
+    instruction = t('Leave Chords on. Turn off Example and try it yourself.', '伴奏を残して、お手本をオフに。自分で歌うか吹いてみよう。');
+  }
+  const status = el('exercise-instruction');
+  if (status.textContent !== instruction) status.textContent = instruction;
+}
+function finishGuidedPractice() {
+  if (!previousSetup) return;
+  const setup = previousSetup;
+  previousSetup = '';
+  el('exercise').hidden = true;
+  applyPractice(setup);
+}
 el('try-guide').onclick = () => {
-  if (el('exercise').hidden) previousSetup = snapshot();
-  const chart = introChart;
+  if (!previousSetup) previousSetup = snapshot();
+  exerciseHeard = false;
   const setup = new URLSearchParams({
     instrument: input('instrument').value,
-    chart,
+    chart: introChart,
     title: t('Two-bar lesson', '2小節の練習'),
     part: input('part').value,
     key: '0',
@@ -791,7 +955,7 @@ el('try-guide').onclick = () => {
     end: '2',
     loop: '1',
     count: '1',
-    back: '0',
+    back: '1',
     lead: '1',
     rootless: '0',
     hide: '0',
@@ -802,23 +966,18 @@ el('try-guide').onclick = () => {
   for (const id of ['click', 'melody', 'harmony'])
     if (!number(id)) setup.set(id, '75');
   applyPractice(setup.toString());
-  save();
   el('exercise').hidden = false;
+  syncExerciseInstruction();
   el('try-guide').closest('details')!.open = false;
+  closePanel();
   el('play').focus({ preventScroll: true });
   if (!phone.matches) el('exercise').scrollIntoView({ block: 'start' });
 };
 el('undo-guide').onclick = () => {
-  applyPractice(previousSetup);
+  finishGuidedPractice();
   save();
-  el('exercise').hidden = true;
-  el('tune').focus();
+  el('play').focus({ preventScroll: true });
 };
-for (const id of ['apply', 'use-chart', 'tune']) {
-  el(id).addEventListener(id === 'tune' ? 'change' : 'click', () => {
-    if (!el('error').textContent) el('exercise').hidden = true;
-  });
-}
 
 function selectInstrument(preferred: string) {
   const options = Array.from(instrument.options).filter(
@@ -832,20 +991,23 @@ instrument.onchange = () => {
   input('part').value = instrument.selectedOptions[0].dataset.part!;
   refresh();
 };
-const originalLabel = el('instrument-label');
-const placeInstrument = () => {
+const instrumentLabel = el('instrument-label');
+const writtenKeyLabel = el('written-key-label');
+const keyControl = el('key-control');
+const placeSelectors = () => {
   closePanel();
-  (phone.matches ? el('instrument-slot') : originalLabel).append(instrument);
+  (phone.matches ? el('instrument-slot') : instrumentLabel).append(instrument);
+  (phone.matches ? el('written-key-slot') : writtenKeyLabel).append(keyControl);
   requestAnimationFrame(() => {
     layout();
     mark(cursor);
   });
 };
-phone.addEventListener('change', placeInstrument);
+phone.addEventListener('change', placeSelectors);
 const within = (selector: string) =>
   document.querySelector<HTMLElement>('#study ' + selector)!;
 const panels: Record<string, string[]> = {
-  help: ['.guide', '#undo-guide'],
+  help: ['.guide'],
   songs: [
     '.controls label:first-child',
     '#library',
@@ -855,7 +1017,6 @@ const panels: Record<string, string[]> = {
     '#fallback',
   ],
   options: [
-    '.controls label:nth-child(2)',
     '.notation-options',
     '.transport',
     '.extras',
@@ -887,10 +1048,9 @@ for (const trigger of document.querySelectorAll<HTMLButtonElement>(
   trigger.onclick = () => {
     const type = trigger.dataset.panel!;
     el('panel-title').textContent =
-      type === 'songs' ? t('Choose a tune', '曲を選ぶ') : trigger.textContent;
+      type === 'songs' ? t('Practice patterns & tunes', '練習パターンと曲') : trigger.textContent;
     const nodes = panels[type].map(within);
     for (const node of nodes) {
-      if (node.id === 'undo-guide' && el('exercise').hidden) continue;
       const anchor = document.createComment('home');
       moved.push({
         node,
@@ -907,39 +1067,15 @@ for (const trigger of document.querySelectorAll<HTMLButtonElement>(
   };
 }
 function syncPhone() {
-  const title =
-    el('song-title').textContent ||
-    (el('tune') as HTMLSelectElement).selectedOptions[0]?.textContent;
-  el('playing-title').textContent = title || t('Custom', '自分の曲');
-  const mode = Object.entries(practiceModes).find(([, prefs]) =>
-    Object.entries(prefs).every(([key, v]) => checked(key) === v),
-  )?.[0];
-  const prompts: Record<string, string> = {
-    listen: t(
-      'Listen for the orange note as the chord changes.',
-      'コードが変わるとき、オレンジの音を聴いてみよう。',
-    ),
-    sing: t(
-      'After four clicks, sing along with the example.',
-      '4拍数えたら、お手本と一緒に歌おう。',
-    ),
-    play: t(
-      'After four clicks, play the orange notes with the chords.',
-      '4拍数えたら、伴奏に合わせてオレンジの音を演奏しよう。',
-    ),
-  };
-  el('prompt').textContent = checked('hide')
-    ? t(
-        'Sing from memory. Reveal the notes in Settings.',
-        '耳を頼りに歌おう。答えは設定から表示できます。',
-      )
-    : prompts[mode || ''] ||
-      t('Tap a chord to hear it.', 'コードをタップして音を聴こう。');
-  document
-    .querySelectorAll<HTMLElement>('[data-mode]')
-    .forEach((b) =>
-      b.setAttribute('aria-pressed', String(b.dataset.mode === mode)),
-    );
+  const preset = (el('tune') as HTMLSelectElement).selectedOptions[0];
+  const title = el('song-title').textContent || preset?.dataset.title || preset?.textContent;
+  syncExerciseInstruction();
+  const displayTitle = title || t('Custom', '自分の曲');
+  el('pick-song').setAttribute('aria-label', displayTitle);
+  el('playing-title').textContent = displayTitle;
+  el('playing-title-compact').textContent = previousSetup
+    ? t('Lesson', '入門')
+    : preset?.dataset.shortTitle || displayTitle;
   document
     .querySelectorAll<HTMLElement>('[data-toggle]')
     .forEach((b) =>
@@ -950,40 +1086,16 @@ function syncPhone() {
     ? '↻ ' + number('start') + '–' + number('end')
     : t('Loop', 'くり返す');
 }
-document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(
-  (b) =>
-    (b.onclick = () => {
-      stop();
-      for (const [key, value] of Object.entries(
-        practiceModes[b.dataset.mode as keyof typeof practiceModes],
-      ))
-        input(key).checked = value;
-      input('hide').checked = false;
-      input('play').disabled = false;
-      draw();
-      syncPhone();
-      save();
-    }),
-);
 document.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach(
   (b) =>
     (b.onclick = () => {
-      const key = b.dataset.toggle!;
-      const other = key === 'lead' ? 'back' : 'lead';
-      if (checked(key) && !checked(other)) input(other).checked = true;
-      input(key).click();
+      const key = b.dataset.toggle === 'back' ? 'back' : 'lead';
+      const tracks = toggleTrack(checked('back'), checked('lead'), key);
+      input('back').checked = tracks.back;
+      input('lead').checked = tracks.lead;
+      input(key).dispatchEvent(new Event('change', { bubbles: true }));
     }),
 );
-for (const [id, step] of [
-  ['slower', -5],
-  ['faster', 5],
-] as const) {
-  el(id).onclick = () => {
-    input('tempo').value = String(number('tempo') + step);
-    input('tempo').dispatchEvent(new Event('input'));
-    save();
-  };
-}
 el('study').addEventListener('change', syncPhone);
 el('study').addEventListener('click', (e) => {
   if ((e.target as HTMLElement).closest('#try-guide,#undo-guide,#apply')) {
@@ -994,7 +1106,7 @@ el('study').addEventListener('click', (e) => {
 el('tune').addEventListener('change', closePanel);
 el('awake').onchange = () => screenLock(playing && checked('awake'));
 el('wake-label').hidden = !('wakeLock' in navigator);
-placeInstrument();
+placeSelectors();
 syncPhone();
 installOffline();
 
