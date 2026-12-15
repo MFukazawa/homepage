@@ -1,7 +1,10 @@
 import { syllable, toggleTrack, type BackingMode } from './practice';
 import { screenLock, installOffline } from './device';
 import { beatClock, beatPlan, loopRange, maxTempo, minTempo, practicePitches, readPractice } from './practice';
-import { playNote, playPercussion, swingDrumHits, type ChordSound, type TargetSound } from './sound';
+import {
+  loadSounds, playClick, playDrum, playNote, spaceChordVoicing, swingDrumHits,
+  type ChordSound, type TargetSound,
+} from './sound';
 import { staff } from './notation';
 import { library } from './library';
 let original = 0,
@@ -459,6 +462,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     // Some browsers expose the API without allowing the session type to change.
   }
+  let loadingSounds = false;
   try {
     const ctx = (context ??= new AudioContext());
     await ctx.resume();
@@ -468,6 +472,36 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
       return;
     }
     el('audio-error').textContent = '';
+    const mode = input('backing').value as BackingMode;
+    const chordSound = input('chord-sound').value as ChordSound;
+    const targetSound = input('target-sound').value as TargetSound;
+    const back = checked('back') || preview;
+    const lead = checked('lead');
+    const drums = !preview && checked('swing-drums');
+    const banks = [
+      ...(back && mode !== 'rootless' ? ['bass' as const] : []),
+      ...(back && mode !== 'root' ? [chordSound] : []),
+      ...(lead ? [targetSound] : []),
+      ...(drums ? ['drums' as const] : []),
+    ];
+    loadingSounds = true;
+    if (!preview) {
+      playing = true;
+      playhead = resumeFrom;
+      if (banks.length)
+        el('play-label').textContent = t('Loading sounds…', '音色を読み込み中…');
+    }
+    const buffers = await loadSounds(ctx, banks);
+    loadingSounds = false;
+    if (current !== generation) return;
+    if (document.hidden) {
+      stopForPageExit();
+      return;
+    }
+    const bassBuffer = buffers.get('bass');
+    const harmonyBuffer = buffers.get(chordSound);
+    const targetBuffer = buffers.get(targetSound);
+    const drumBuffer = buffers.get('drums');
     bus = ctx.createGain();
     bus.connect(ctx.destination);
     const channels = {
@@ -482,6 +516,15 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
       channel.connect(bus);
       mix[id] = channel;
     }
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowshelf';
+    body.frequency.value = 360;
+    body.gain.value = -1.8;
+    const upper = ctx.createBiquadFilter();
+    upper.type = 'highpass';
+    upper.frequency.value = 110;
+    upper.Q.value = .5;
+    upper.connect(body).connect(channels.harmony);
     playing = !preview;
     screenLock(playing && checked('awake'));
     if (playing) {
@@ -515,7 +558,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           const beat = 5 - intro;
           events.push({ time, beat, position: { index, offset: withinChord, countIn: intro } });
           intro--;
-          playPercussion(channels.click, 'click', time, beat === 1);
+          playClick(channels.click, time, beat === 1);
           continue;
         }
         const c = chart[index];
@@ -524,18 +567,17 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           needsAttack = false;
           plannedEnd = time + duration;
           releases = [];
-          const mode = input('backing').value as BackingMode;
-          const chordSound = input('chord-sound').value as ChordSound;
-          const targetSound = input('target-sound').value as TargetSound;
-          const { backing, target } = practicePitches(
-            c, voice, mode, checked('back') || preview, checked('lead'),
-          );
-          for (const [position, pitch] of backing.entries()) {
-            const sound = position === 0 && mode !== 'rootless' ? 'bass' : chordSound;
-            releases.push(playNote(channels.harmony, sound, pitch, time, duration));
+          const { backing, target } = practicePitches(c, voice, mode, back, lead);
+          const bass = mode === 'rootless' ? undefined : backing[0];
+          if (bass !== undefined && bassBuffer)
+            releases.push(playNote(channels.harmony, bassBuffer, 'bass', bass, time, duration));
+          if (harmonyBuffer) {
+            const pitches = mode === 'rootless' ? backing : backing.slice(1);
+            for (const pitch of spaceChordVoicing(pitches, c.notes[0]))
+              releases.push(playNote(upper, harmonyBuffer, chordSound, pitch, time, duration));
           }
-          if (target !== undefined)
-            releases.push(playNote(channels.melody, targetSound, target, time, duration, true));
+          if (target !== undefined && targetBuffer)
+            releases.push(playNote(channels.melody, targetBuffer, targetSound, target, time, duration, true));
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
           for (const release of releases) release(plannedEnd);
@@ -545,10 +587,10 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           c.offsetInBar + withinChord,
           preview ? 'off' : input('metro').value,
         )[0];
-        if (step.click) playPercussion(channels.click, 'click', time, step.beat === 1);
-        if (!preview && checked('swing-drums')) {
+        if (step.click) playClick(channels.click, time, step.beat === 1);
+        if (drums && drumBuffer) {
           for (const hit of swingDrumHits(step.beat))
-            playPercussion(channels['drum-volume'], hit.drum, time + hit.offset * 60 / bpm, hit.accent);
+            playDrum(channels['drum-volume'], drumBuffer, hit.drum, time + hit.offset * 60 / bpm, hit.accent);
         }
         events.push({
           time,
@@ -589,7 +631,10 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     if (current !== generation) return;
     stop();
-    el('audio-error').textContent = t(
+    el('audio-error').textContent = loadingSounds ? t(
+      'Could not load instrument sounds. Check your connection and try again.',
+      '音色を読み込めませんでした。通信環境を確認してもう一度お試しください。',
+    ) : t(
       'Playback unavailable. Check browser audio settings.',
       '再生できません。ブラウザの音声設定を確認してください。',
     );

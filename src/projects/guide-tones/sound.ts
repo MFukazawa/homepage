@@ -1,36 +1,112 @@
+import { soundBanks, soundDirectory, type Sample } from './sound-banks.ts';
+
 export const chordSounds = ['piano', 'rhodes', 'organ'] as const;
 export const targetSounds = ['sax', 'trumpet', 'piano'] as const;
 export type ChordSound = (typeof chordSounds)[number];
 export type TargetSound = (typeof targetSounds)[number];
-type Instrument = ChordSound | TargetSound | 'bass';
+type Bank = keyof typeof soundBanks;
+type Instrument = Exclude<Bank, 'drums'>;
 
-const instruments = {
-  piano:   { harmonics: [1, .44, .24, .19, .11, .07, .05], attack: .004, decay: .24, sustain: .26 },
-  rhodes:  { harmonics: [1, .13, .34, .06, .11, .035, .02], attack: .007, decay: .32, sustain: .38 },
-  organ:   { harmonics: [1, .52, .27, .29, .06, .15], attack: .014, decay: .14, sustain: .87 },
-  sax:     { harmonics: [1, .38, .29, .21, .15, .12, .07], attack: .036, decay: .21, sustain: .77 },
-  trumpet: { harmonics: [1, .72, .59, .47, .34, .25, .16, .09, .04], attack: .024, decay: .13, sustain: .69 },
-  bass:    { harmonics: [1, .62, .23, .12, .06], attack: .006, decay: .18, sustain: .27 },
-} satisfies Record<Instrument, { harmonics: number[]; attack: number; decay: number; sustain: number }>;
+const decoded = new WeakMap<BaseAudioContext, Map<Bank, Promise<AudioBuffer>>>();
 
-const waveCache = new WeakMap<BaseAudioContext, Map<Instrument, PeriodicWave>>();
-function instrumentWave(ctx: BaseAudioContext, name: Instrument) {
-  let waves = waveCache.get(ctx);
-  if (!waves) waveCache.set(ctx, waves = new Map());
-  let wave = waves.get(name);
-  if (!wave) {
-    const harmonics = instruments[name].harmonics;
-    wave = ctx.createPeriodicWave(
-      new Float32Array(harmonics.length + 1),
-      Float32Array.from([0, ...harmonics]),
-    );
-    waves.set(name, wave);
+export async function loadSounds(ctx: AudioContext, names: readonly Bank[]) {
+  let cache = decoded.get(ctx);
+  if (!cache) {
+    cache = new Map();
+    decoded.set(ctx, cache);
   }
-  return wave;
+  const buffers = await Promise.all([...new Set(names)].map(async (name) => {
+    let loading = cache.get(name);
+    if (!loading) {
+      loading = fetch(soundDirectory + name + '.mp3').then(async (response) => {
+        if (!response.ok) throw new Error('Could not fetch instrument samples');
+        return ctx.decodeAudioData(await response.arrayBuffer());
+      });
+      cache.set(name, loading);
+    }
+    try {
+      return [name, await loading] as const;
+    } catch (error) {
+      if (cache.get(name) === loading) cache.delete(name);
+      throw error;
+    }
+  }));
+  return new Map(buffers);
+}
+
+export function nearestSample(name: Bank, midi: number): Sample {
+  const samples: readonly Sample[] = soundBanks[name];
+  return samples.reduce((best, sample) =>
+    Math.abs(sample[0] - midi) < Math.abs(best[0] - midi) ? sample : best,
+  );
+}
+
+// Give the guide tones and extensions room above a separately played bass.
+export function spaceChordVoicing(voicing: readonly number[], root: number) {
+  const isPerfectFifth = (pitch: number) => (pitch - root + 120) % 12 === 7;
+  const pitches = voicing.length > 3 ? voicing.filter((pitch) => !isPerfectFifth(pitch)) : voicing;
+  let best = [...pitches];
+  let lowestCost = Infinity;
+
+  function choose(index: number, notes: number[], cost: number) {
+    if (cost >= lowestCost) return;
+    if (index === pitches.length) {
+      lowestCost = cost;
+      best = [...notes];
+      return;
+    }
+    for (const pitch of [pitches[index], pitches[index] - 12, pitches[index] + 12]) {
+      if (pitch < 51 || pitch > 73) continue;
+      let nextCost = cost + Math.abs(pitch - 61) + (pitch === pitches[index] ? 0 : 1);
+      for (const note of notes) {
+        const gap = Math.abs(pitch - note);
+        if (gap < 3) nextCost += (3 - gap) * 12;
+      }
+      notes.push(pitch);
+      choose(index + 1, notes, nextCost);
+      notes.pop();
+    }
+  }
+
+  choose(0, [], 0);
+  return best.sort((a, b) => a - b);
+}
+
+function startSample(
+  destination: AudioNode,
+  buffer: AudioBuffer,
+  sample: Sample,
+  midi: number,
+  time: number,
+  volume: number,
+) {
+  const ctx = destination.context;
+  const [anchor, offset, length, loopStart, loopEnd] = sample;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = 2 ** ((midi - anchor) / 12);
+  gain.gain.value = volume;
+  source.connect(gain).connect(destination);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+  };
+
+  if (loopStart !== undefined && loopEnd !== undefined) {
+    source.loop = true;
+    source.loopStart = offset + loopStart;
+    source.loopEnd = offset + loopEnd;
+    source.start(time, offset);
+  } else {
+    source.start(time, offset, length);
+  }
+  return { source, gain };
 }
 
 export function playNote(
-  destination: GainNode,
+  destination: AudioNode,
+  buffer: AudioBuffer,
   name: Instrument,
   midi: number,
   time: number,
@@ -38,38 +114,27 @@ export function playNote(
   target = false,
 ) {
   const ctx = destination.context;
-  const oscillator = ctx.createOscillator();
-  const envelope = ctx.createGain();
-  const gate = ctx.createGain();
-  const profile = instruments[name];
-  const volume = target ? .14 : name === 'bass' ? .105 : .055;
-  oscillator.setPeriodicWave(instrumentWave(ctx, name));
-  oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-  envelope.gain.setValueAtTime(0, time);
-  envelope.gain.linearRampToValueAtTime(volume, time + profile.attack);
-  envelope.gain.setTargetAtTime(volume * profile.sustain, time + profile.attack, profile.decay);
-  oscillator.connect(envelope).connect(gate).connect(destination);
-  oscillator.onended = () => {
-    oscillator.disconnect();
-    envelope.disconnect();
-    gate.disconnect();
-  };
-  oscillator.start(time);
+  const volume = target ? .88 : name === 'bass' ? .42 : .45;
+  const hold = target ? 1 : name === 'organ' ? .62 : name === 'bass' ? .55 : .74;
+  const { source, gain } = startSample(destination, buffer, nearestSample(name, midi), midi, time, volume);
 
-  // Adjust the release independently of the attack when the tempo changes.
+  // Reschedule the end of a held note when the tempo changes mid-chord.
   const release = (end: number) => {
-    const now = ctx.currentTime;
-    const fade = Math.max(time, now, end - .04);
-    gate.gain.cancelScheduledValues(Math.max(time, now));
-    gate.gain.setValueAtTime(1, fade);
-    gate.gain.linearRampToValueAtTime(0, Math.max(fade + .005, end));
-    oscillator.stop(Math.max(fade + .005, end));
+    const now = Math.max(time, ctx.currentTime);
+    const finish = Math.max(now + .005, time + (end - time) * hold);
+    const fade = Math.max(now, finish - .085);
+    const level = gain.gain.value;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(level, fade);
+    gain.gain.linearRampToValueAtTime(0, finish);
+    source.stop(finish);
   };
   release(time + duration);
   return release;
 }
 
-type Drum = 'ride' | 'hat' | 'kick';
+const drumNotes = { ride: 51, hat: 42, kick: 36 } as const;
+type Drum = keyof typeof drumNotes;
 export function swingDrumHits(beat: number): { drum: Drum; offset: number; accent: boolean }[] {
   const backbeat = beat % 2 === 0;
   return backbeat
@@ -80,57 +145,28 @@ export function swingDrumHits(beat: number): { drum: Drum; offset: number; accen
        { drum: 'kick', offset: 0, accent: false }];
 }
 
-const noiseCache = new WeakMap<BaseAudioContext, AudioBuffer>();
-function noiseBuffer(ctx: BaseAudioContext) {
-  let noise = noiseCache.get(ctx);
-  if (!noise) {
-    noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .3), ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    noiseCache.set(ctx, noise);
-  }
-  return noise;
+export function playDrum(destination: AudioNode, buffer: AudioBuffer, name: Drum, time: number, accent: boolean) {
+  const midi = drumNotes[name];
+  const level = name === 'ride' ? (accent ? .36 : .23) : name === 'hat' ? .22 : .24;
+  startSample(destination, buffer, nearestSample('drums', midi), midi, time, level);
 }
 
-export function playPercussion(
-  destination: GainNode,
-  name: Drum | 'click',
-  time: number,
-  accent = false,
-) {
+export function playClick(destination: AudioNode, time: number, accent: boolean) {
   const ctx = destination.context;
   const envelope = ctx.createGain();
-  envelope.connect(destination);
-  const length = name === 'ride' ? .24 : name === 'hat' ? .055 : name === 'kick' ? .14 : .042;
-  const level = name === 'click' ? (accent ? .16 : .105)
-    : name === 'ride' ? (accent ? .085 : .052) : name === 'kick' ? .065 : .055;
-  envelope.gain.setValueAtTime(level, time);
-  envelope.gain.exponentialRampToValueAtTime(.0001, time + length);
-  if (name === 'ride' || name === 'hat') {
-    const source = ctx.createBufferSource();
-    const filter = ctx.createBiquadFilter();
-    filter.type = name === 'ride' ? 'bandpass' : 'highpass';
-    filter.frequency.value = name === 'ride' ? 6400 : 8200;
-    filter.Q.value = .8;
-    source.buffer = noiseBuffer(ctx);
-    source.connect(filter).connect(envelope);
-    source.onended = () => {
-      source.disconnect();
-      filter.disconnect();
-      envelope.disconnect();
-    };
-    source.start(time, accent ? 0 : .025, length);
-  } else {
-    const oscillator = ctx.createOscillator();
-    oscillator.type = name === 'kick' ? 'sine' : 'triangle';
-    oscillator.frequency.setValueAtTime(name === 'kick' ? 105 : accent ? 1330 : 940, time);
-    oscillator.frequency.exponentialRampToValueAtTime(name === 'kick' ? 49 : accent ? 1050 : 720, time + length);
-    oscillator.connect(envelope);
-    oscillator.onended = () => {
-      oscillator.disconnect();
-      envelope.disconnect();
-    };
-    oscillator.start(time);
-    oscillator.stop(time + length);
-  }
+  const oscillator = ctx.createOscillator();
+  const end = time + .042;
+
+  envelope.gain.setValueAtTime(accent ? .16 : .105, time);
+  envelope.gain.exponentialRampToValueAtTime(.0001, end);
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(accent ? 1330 : 940, time);
+  oscillator.frequency.exponentialRampToValueAtTime(accent ? 1050 : 720, end);
+  oscillator.connect(envelope).connect(destination);
+  oscillator.onended = () => {
+    oscillator.disconnect();
+    envelope.disconnect();
+  };
+  oscillator.start(time);
+  oscillator.stop(end);
 }

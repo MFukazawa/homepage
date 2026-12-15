@@ -2,7 +2,8 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { analyze, parse } from '../src/projects/guide-tones/music.ts';
-import { swingDrumHits } from '../src/projects/guide-tones/sound.ts';
+import { nearestSample, spaceChordVoicing, swingDrumHits } from '../src/projects/guide-tones/sound.ts';
+import { soundBanks, soundFiles } from '../src/projects/guide-tones/sound-banks.ts';
 import { layoutNoteheads } from '../src/projects/guide-tones/notation.ts';
 
 const cadence = 'Dm7 | G7 | Cmaj7';
@@ -585,6 +586,7 @@ test('offline readiness requires the current assets when an online cache update 
     'utf8',
   );
   runInNewContext(worker, {
+    soundFiles,
     self: {
       registration: { scope },
       addEventListener: (type, handler) => handlers.set(type, handler),
@@ -611,6 +613,8 @@ test('offline readiness requires the current assets when an online cache update 
   assert.equal(await ready(false), false);
   assert.equal(await ready(true), false);
   cached.add(assets[3]);
+  assert.equal(await ready(true), false);
+  for (const sound of soundFiles) cached.add(sound);
   assert.equal(await ready(true), true);
 });
 
@@ -622,7 +626,7 @@ test('sound settings restore from links and older links receive sensible default
   assert.equal(selected.swingDrums, true);
   const defaults = readPractice('#chart=Dm7&chord-sound=unknown&target-sound=organ');
   assert.equal(defaults.chordSound, 'rhodes');
-  assert.equal(defaults.targetSound, 'sax');
+  assert.equal(defaults.targetSound, 'trumpet');
   assert.equal(defaults.swingDrums, false);
 });
 
@@ -637,4 +641,30 @@ test('swing drums play the ride pickup two-thirds into beats two and four', () =
     assert.ok(hits.some((hit) => hit.drum === 'kick'));
     assert.ok(hits.every((hit) => hit.offset === 0));
   }
+});
+
+test('recorded instruments select nearby anchors and each sprite has valid loop points', () => {
+  assert.equal(nearestSample('rhodes', 61)[0], 62);
+  assert.equal(nearestSample('sax', 74)[0], 69);
+  assert.equal(nearestSample('bass', 36)[0], 55);
+  assert.equal(nearestSample('drums', 51)[0], 51);
+  for (const [name, samples] of Object.entries(soundBanks)) {
+    assert.ok(readFileSync(new URL(`../public/guide-sounds/v1/${name}.mp3`, import.meta.url)).length > 0);
+    let lastEnd = 0;
+    for (const [, start, duration, loopStart, loopEnd] of samples) {
+      assert.ok(start >= lastEnd && duration > 0);
+      if (loopStart !== undefined)
+        assert.ok(loopStart > 0 && loopEnd > loopStart && loopEnd < duration);
+      lastEnd = start + duration;
+    }
+  }
+});
+
+test('playback opens up close voicings and keeps altered fifths and extensions', () => {
+  const [altered, extended] = analyze('Gm7b5add9 | Cmaj7add9', 0, 0);
+  const chroma = (pitches) => pitches.map((pitch) => pitch % 12).sort((a, b) => a - b);
+  const spaced = spaceChordVoicing(altered.voicing, altered.notes[0]);
+  assert.deepEqual(chroma(spaced), chroma(altered.voicing));
+  assert.ok(spaced.every((pitch, i) => i === 0 || pitch - spaced[i - 1] >= 3));
+  assert.deepEqual(chroma(spaceChordVoicing(extended.voicing, extended.notes[0])), [2, 4, 11]);
 });

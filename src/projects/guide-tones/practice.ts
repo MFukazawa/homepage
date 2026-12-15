@@ -53,7 +53,7 @@ export function readPractice(hash: string) {
     chart,
     backing: backingMode,
     chordSound: chordSounds.find((name) => name === p.get('chord-sound')) ?? 'rhodes',
-    targetSound: targetSounds.find((name) => name === p.get('target-sound')) ?? 'sax',
+    targetSound: targetSounds.find((name) => name === p.get('target-sound')) ?? 'trumpet',
     swingDrums: p.get('swing-drums') === '1',
     title: (p.get('title') || '').slice(0, 120),
     original: int('original', 0, 11, 0),
