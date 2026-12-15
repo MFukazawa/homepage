@@ -554,12 +554,33 @@ test('chromatic drills span exactly one octave in every key for all six targets'
           }
       }
   }
-  assert.deepEqual(
-    analyze(drills.coltrane, 0, 0)
-      .filter((c) => c.quality === 'maj7')
-      .map((c) => c.names[0]),
-    ['C', 'A♭', 'E', 'C'],
-  );
+});
+
+test('Coltrane changes use four bars and label each local dominant and tonic', () => {
+  const chart = analyze(drills.coltrane, 0, 0);
+  assert.deepEqual(chart.map((c) => [c.bar, c.beats, c.chord, c.numeral]), [
+    [1, 2, 'Cmaj7', 'Imaj7 · C'],
+    [1, 2, 'E♭7', 'V7 · A♭'],
+    [2, 2, 'A♭maj7', 'Imaj7 · A♭'],
+    [2, 2, 'B7', 'V7 · E'],
+    [3, 2, 'Emaj7', 'Imaj7 · E'],
+    [3, 2, 'G7', 'V7 · C'],
+    [4, 4, 'Cmaj7', 'Imaj7 · C'],
+  ]);
+  assert.deepEqual(chart.map((c) => c.notes[0]), [60, 63, 56, 59, 52, 55, 48]);
+
+  assert.deepEqual(analyze(drills.coltrane, 0, 2).map((c) => c.chord), [
+    'Dmaj7', 'F7', 'B♭maj7', 'C♯7', 'F♯maj7', 'A7', 'Dmaj7',
+  ]);
+  for (let k = 0; k < 12; k++) {
+    const concert = analyze(drills.coltrane, k, 0);
+    for (const part of [2, 7, 9]) {
+      assert.deepEqual(
+        analyze(drills.coltrane, k, part).map(({ notes, bass }) => [notes, bass]),
+        concert.map(({ notes, bass }) => [notes, bass]),
+      );
+    }
+  }
 });
 
 test('both minor chromatic drills use minor thirds and minor sevenths', () => {

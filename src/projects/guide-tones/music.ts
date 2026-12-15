@@ -129,7 +129,7 @@ function chromatic(quality: 'maj7' | 'm7', descending = false) {
 }
 
 export const drills = {
-  coltrane: 'Cmaj7 Eb7|Abmaj7 B7|Emaj7|Dm7 G7|Cmaj7',
+  coltrane: 'Cmaj7 Eb7|Abmaj7 B7|Emaj7 G7|Cmaj7',
   up: chromatic('maj7'),
   down: chromatic('maj7', true),
   minorUp: chromatic('m7'),
@@ -151,10 +151,15 @@ export function analyze(
       : compact === drills.down || compact === drills.minorDown
         ? -1
         : 0;
+  const coltrane = original === 0 && compact === drills.coltrane;
   let previous: number[] = [];
   const tonic = letters.indexOf(keys[original][0]);
-  return parse(input, library).map((event) => {
+  return parse(input, library).map((event, index) => {
     const { quality, slash } = event;
+    // Each pair after the opening tonic is V–I in a key a major third lower.
+    const centerOffset = -4 * Math.ceil(index / 2);
+    const localKey = coltrane ? mod(written + centerOffset) : undefined;
+    const localDegree = index % 2 === 1 ? 4 : 0;
     const degree = mod(event.degree - tonic, 7);
     const root =
       natural[event.degree] + event.offset + distance(key - original);
@@ -193,7 +198,9 @@ export function analyze(
     const tonicMidi = 45 + mod(key - 45);
     const rootMidi = direction
       ? tonicMidi + (direction < 0 ? 12 : 0) + direction * (event.bar - 1)
-      : tonicMidi + natural[degree] + offset;
+      : coltrane
+        ? tonicMidi + 12 + centerOffset + natural[localDegree]
+        : tonicMidi + natural[degree] + offset;
     if (direction) {
       notes[1] = rootMidi + seventh;
       notes[2] = rootMidi + third;
@@ -242,7 +249,11 @@ export function analyze(
     const best = candidates.reduce((a, b) =>
       a.filter(difficult).length <= b.filter(difficult).length ? a : b,
     );
-    const labels = best.map(readable);
+    const labels = localKey === undefined
+      ? best.map(readable)
+      : intervals.map((interval, i) =>
+        spell(localDegree + degrees[i], root + part + interval, localKey),
+      );
     const writtenRootLetter = letters.indexOf(labels[0][0]) - letters.indexOf(keys[written][0]);
     const practiceExtensions = extensionDegrees.map((role) => {
       const specified = extensions.get(role);
@@ -306,7 +317,9 @@ export function analyze(
       roles: voices.map((v) => v.role),
       names,
       chord: names[0] + quality.replaceAll('b', '♭').replaceAll('#', '♯') + tail,
-      numeral: accidental(offset) + numeral + suffix.replaceAll('b', '♭').replaceAll('#', '♯'),
+      numeral: localKey === undefined
+        ? accidental(offset) + numeral + suffix.replaceAll('b', '♭').replaceAll('#', '♯')
+        : roman[localDegree] + suffix + ' · ' + keys[localKey],
       bass,
       voicing,
     };
