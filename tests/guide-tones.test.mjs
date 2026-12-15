@@ -2,6 +2,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { analyze, parse } from '../src/projects/guide-tones/music.ts';
+import { swingDrumHits } from '../src/projects/guide-tones/sound.ts';
 import { layoutNoteheads } from '../src/projects/guide-tones/notation.ts';
 
 const cadence = 'Dm7 | G7 | Cmaj7';
@@ -611,4 +612,29 @@ test('offline readiness requires the current assets when an online cache update 
   assert.equal(await ready(true), false);
   cached.add(assets[3]);
   assert.equal(await ready(true), true);
+});
+
+
+test('sound settings restore from links and older links receive sensible defaults', () => {
+  const selected = readPractice('#chart=Dm7&chord-sound=organ&target-sound=trumpet&swing-drums=1');
+  assert.equal(selected.chordSound, 'organ');
+  assert.equal(selected.targetSound, 'trumpet');
+  assert.equal(selected.swingDrums, true);
+  const defaults = readPractice('#chart=Dm7&chord-sound=unknown&target-sound=organ');
+  assert.equal(defaults.chordSound, 'rhodes');
+  assert.equal(defaults.targetSound, 'sax');
+  assert.equal(defaults.swingDrums, false);
+});
+
+test('swing drums play the ride pickup two-thirds into beats two and four', () => {
+  for (const beat of [2, 4]) {
+    const hits = swingDrumHits(beat);
+    assert.ok(hits.some((hit) => hit.drum === 'hat' && hit.offset === 0));
+    assert.ok(hits.some((hit) => hit.drum === 'ride' && hit.offset === 2 / 3));
+  }
+  for (const beat of [1, 3]) {
+    const hits = swingDrumHits(beat);
+    assert.ok(hits.some((hit) => hit.drum === 'kick'));
+    assert.ok(hits.every((hit) => hit.offset === 0));
+  }
 });

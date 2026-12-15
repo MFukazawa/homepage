@@ -1,3 +1,5 @@
+import { chordSounds, targetSounds } from './sound.ts';
+
 export const minTempo = 40;
 export const maxTempo = 300;
 
@@ -50,6 +52,9 @@ export function readPractice(hash: string) {
   return {
     chart,
     backing: backingMode,
+    chordSound: chordSounds.find((name) => name === p.get('chord-sound')) ?? 'rhodes',
+    targetSound: targetSounds.find((name) => name === p.get('target-sound')) ?? 'sax',
+    swingDrums: p.get('swing-drums') === '1',
     title: (p.get('title') || '').slice(0, 120),
     original: int('original', 0, 11, 0),
     voice: int('voice', 0, 8, 1),

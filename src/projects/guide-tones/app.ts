@@ -1,6 +1,7 @@
 import { syllable, toggleTrack, type BackingMode } from './practice';
 import { screenLock, installOffline } from './device';
 import { beatClock, beatPlan, loopRange, maxTempo, minTempo, practicePitches, readPractice } from './practice';
+import { playNote, playPercussion, swingDrumHits, type ChordSound, type TargetSound } from './sound';
 import { staff } from './notation';
 import { library } from './library';
 let original = 0,
@@ -440,43 +441,12 @@ function showCountIn(beat?: number) {
   count.hidden = beat === undefined;
   count.textContent = beat === undefined ? '' : t('In ', '準備 ') + beat;
 }
-function tone(
-  ctx: AudioContext,
-  midi: number,
-  time: number,
-  duration: number,
-  lead = false,
-  click = false,
-) {
-  const oscillator = ctx.createOscillator(),
-    gain = ctx.createGain();
-  oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
-  oscillator.type = lead ? 'triangle' : 'sine';
-  const volume = click ? 0.13 : lead ? 0.15 : 0.062;
-  gain.gain.setValueAtTime(0, time);
-  gain.gain.linearRampToValueAtTime(volume, time + 0.018);
-  // Keep the oscillator running through tempo changes. Only reschedule
-  // its release, so sustained notes never acquire an extra attack.
-  const release = (end: number) => {
-    gain.gain.cancelScheduledValues(time + 0.019);
-    gain.gain.exponentialRampToValueAtTime(
-      volume * (lead ? 0.7 : 0.25),
-      end - 0.04,
-    );
-    gain.gain.linearRampToValueAtTime(0, end);
-    oscillator.stop(end);
-  };
-  oscillator
-    .connect(gain)
-    .connect(mix[click ? 'click' : lead ? 'melody' : 'harmony']);
-  oscillator.start(time);
-  release(time + duration);
-  return release;
-}
-const mix: Record<string, GainNode> = {};
-for (const id of ['click', 'melody', 'harmony'])
+const volumeControls = ['click', 'melody', 'harmony', 'drum-volume'] as const;
+const mix: Partial<Record<(typeof volumeControls)[number], GainNode>> = {};
+for (const id of volumeControls)
   el(id).oninput = () => {
-    if (mix[id]) mix[id].gain.value = number(id) / 100;
+    const channel = mix[id];
+    if (channel) channel.gain.value = number(id) / 100;
   };
 async function listen(preview = false, count = true, resumeFrom?: PlaybackPosition) {
   if (document.hidden) return;
@@ -500,10 +470,17 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
     el('audio-error').textContent = '';
     bus = ctx.createGain();
     bus.connect(ctx.destination);
-    for (const id of ['click', 'melody', 'harmony']) {
-      mix[id] = ctx.createGain();
-      mix[id].gain.value = number(id) / 100;
-      mix[id].connect(bus);
+    const channels = {
+      harmony: ctx.createGain(),
+      melody: ctx.createGain(),
+      click: ctx.createGain(),
+      'drum-volume': ctx.createGain(),
+    };
+    for (const id of volumeControls) {
+      const channel = channels[id];
+      channel.gain.value = number(id) / 100;
+      channel.connect(bus);
+      mix[id] = channel;
     }
     playing = !preview;
     screenLock(playing && checked('awake'));
@@ -521,7 +498,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
     if (!preview) playhead = { index, offset: withinChord, countIn: intro };
     let lastPlayed = -1;
     let plannedEnd = 0;
-    let releases: ReturnType<typeof tone>[] = [];
+    let releases: ReturnType<typeof playNote>[] = [];
     const events: {
       time: number;
       beat: number;
@@ -538,7 +515,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           const beat = 5 - intro;
           events.push({ time, beat, position: { index, offset: withinChord, countIn: intro } });
           intro--;
-          tone(ctx, beat === 1 ? 92 : 86, time, 0.085, false, true);
+          playPercussion(channels.click, 'click', time, beat === 1);
           continue;
         }
         const c = chart[index];
@@ -547,12 +524,18 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           needsAttack = false;
           plannedEnd = time + duration;
           releases = [];
+          const mode = input('backing').value as BackingMode;
+          const chordSound = input('chord-sound').value as ChordSound;
+          const targetSound = input('target-sound').value as TargetSound;
           const { backing, target } = practicePitches(
-            c, voice, input('backing').value as BackingMode,
-            checked('back') || preview, checked('lead'),
+            c, voice, mode, checked('back') || preview, checked('lead'),
           );
-          for (const pitch of backing) releases.push(tone(ctx, pitch, time, duration));
-          if (target !== undefined) releases.push(tone(ctx, target, time, duration, true));
+          for (const [position, pitch] of backing.entries()) {
+            const sound = position === 0 && mode !== 'rootless' ? 'bass' : chordSound;
+            releases.push(playNote(channels.harmony, sound, pitch, time, duration));
+          }
+          if (target !== undefined)
+            releases.push(playNote(channels.melody, targetSound, target, time, duration, true));
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
           for (const release of releases) release(plannedEnd);
@@ -562,8 +545,11 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           c.offsetInBar + withinChord,
           preview ? 'off' : input('metro').value,
         )[0];
-        if (step.click)
-          tone(ctx, step.beat === 1 ? 92 : 86, time, 0.085, false, true);
+        if (step.click) playPercussion(channels.click, 'click', time, step.beat === 1);
+        if (!preview && checked('swing-drums')) {
+          for (const hit of swingDrumHits(step.beat))
+            playPercussion(channels['drum-volume'], hit.drum, time + hit.offset * 60 / bpm, hit.accent);
+        }
         events.push({
           time,
           beat: step.beat,
@@ -652,7 +638,7 @@ for (const id of ['start', 'end', 'loop'])
     draw();
   };
 let regularBacking: Exclude<BackingMode, 'root'> = 'chords';
-for (const id of ['back', 'lead', 'backing'])
+for (const id of ['back', 'lead', 'backing', 'chord-sound', 'target-sound', 'swing-drums'])
   el(id).onchange = () => {
     if (id === 'backing') {
       const mode = input('backing').value as BackingMode;
@@ -663,7 +649,7 @@ for (const id of ['back', 'lead', 'backing'])
         regularBacking = mode;
       }
     }
-    const muted = !checked('back') && !checked('lead');
+    const muted = !checked('back') && !checked('lead') && !checked('swing-drums');
     input('play').disabled = muted;
     const resume = playing && !muted;
     const position = playhead ?? pausedAt;
@@ -701,7 +687,7 @@ function stopForPageExit() {
   context = undefined;
   stop();
   rememberPause(position);
-  for (const id of Object.keys(mix)) delete mix[id];
+  for (const id of volumeControls) delete mix[id];
   // Release the media audio session and any queued notes before iOS backgrounds the page.
   if (exitingContext && exitingContext.state !== 'closed')
     void exitingContext.close().catch(() => {});
@@ -774,6 +760,7 @@ const flags = [
   'roman',
   'connect',
   'solfege',
+  'swing-drums',
 ];
 const values = [
   'backing',
@@ -783,9 +770,9 @@ const values = [
   'start',
   'end',
   'metro',
-  'harmony',
-  'click',
-  'melody',
+  'chord-sound',
+  'target-sound',
+  ...volumeControls,
 ];
 function snapshot() {
   const p = new URLSearchParams({
@@ -842,9 +829,12 @@ function applyPractice(hash: string) {
   for (const id of ['key', 'part', 'tempo'] as const)
     input(id).value = String(state[id]);
   for (const id of flags) if (p.has(id)) input(id).checked = p.get(id) === '1';
-  for (const id of ['harmony', 'click', 'melody'])
+  for (const id of volumeControls)
     if (p.has(id)) input(id).value = p.get(id)!;
-  if (!checked('lead') && !checked('back')) input('lead').checked = true;
+  input('chord-sound').value = state.chordSound;
+  input('target-sound').value = state.targetSound;
+  input('swing-drums').checked = state.swingDrums;
+  if (!checked('lead') && !checked('back') && !state.swingDrums) input('lead').checked = true;
   input('play').disabled = false;
   input('speed').value = input('tempo').value;
   input('backing').value = state.backing;
@@ -1028,6 +1018,8 @@ el('try-guide').onclick = () => {
     back: '1',
     lead: '1',
     backing: 'chords',
+    'chord-sound': input('chord-sound').value,
+    'target-sound': input('target-sound').value,
     hide: '0',
     roman: '1',
     connect: '1',

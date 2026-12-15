@@ -721,3 +721,25 @@ body:has(#study) > header nav a:hover {
   color: var(--dim);
   font-size: 13px;
 }
+
+#study .sound-settings {
+  grid-column: 1 / -1;
+  gap: 6px 14px;
+}
+#study .sound-settings select {
+  min-height: 44px;
+}
+#study .sound-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 520px) {
+  #study .sound-settings label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #study .sound-settings label:has(#swing-drums) {
+    justify-content: flex-start;
+  }
+}
