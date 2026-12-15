@@ -480,6 +480,14 @@ for (const id of ['click', 'melody', 'harmony'])
   };
 async function listen(preview = false, count = true, resumeFrom?: PlaybackPosition) {
   const current = ++generation;
+  // iOS treats Web Audio as ambient by default, which Silent Mode can mute.
+  // Set the session on the playback gesture, before activating Web Audio.
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== 'playback') session.type = 'playback';
+  } catch {
+    // Some browsers expose the API without allowing the session type to change.
+  }
   try {
     const ctx = (context ??= new AudioContext());
     await ctx.resume();
