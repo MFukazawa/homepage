@@ -12,6 +12,8 @@ export function library(
 ) {
   const byId = (id: string) => document.getElementById(id)!;
   const list = byId('standards') as HTMLSelectElement;
+  const search = byId('search-tunes') as HTMLInputElement;
+  const searchFeedback = byId('tune-search-feedback');
   const url = byId('chart-url') as HTMLInputElement;
   const status = byId('import-status');
   const ja = document.documentElement.lang === 'ja';
@@ -133,19 +135,40 @@ export function library(
     }
   };
   let tunes: Tune[] = [];
+  const placeholder = list.options[0].text;
+  const normalizeTitle = (title: string) => title.normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '').toLowerCase();
+  function showTunes() {
+    const words = normalizeTitle(search.value).trim().split(/\s+/).filter(Boolean);
+    const matches = tunes.filter((tune) => {
+      const title = normalizeTitle(tune.title);
+      return words.every((word) => title.includes(word));
+    });
+    list.replaceChildren(
+      new Option(placeholder, ''),
+      ...matches.map((tune) => new Option(tune.title, tune.slug)),
+    );
+    list.disabled = matches.length === 0;
+    searchFeedback.hidden = !words.length;
+    searchFeedback.textContent = matches.length
+      ? t(matches.length + ' matching tunes', matches.length + '件の曲が見つかりました')
+      : t('No matching tunes. Try a different title.', '曲が見つかりません。別の曲名を試してください。');
+  }
+  search.oninput = showTunes;
   fetch('/data/chords-wjazzd.json')
-    .then((r) => r.json())
+    .then((r) => {
+      if (!r.ok) throw Error('Library unavailable');
+      return r.json();
+    })
     .then((data) => {
       tunes = data.charts;
-      for (const tune of tunes) list.add(new Option(tune.title, tune.slug));
-      list.disabled = false;
+      search.disabled = false;
+      showTunes();
     })
-    .catch(
-      () =>
-        (status.textContent = ja
-          ? '曲集を読み込めませんでした'
-          : 'Library unavailable'),
-    );
+    .catch(() => {
+      searchFeedback.hidden = false;
+      searchFeedback.textContent = t('Library unavailable', '曲集を読み込めませんでした');
+    });
   function chartFor(item: Tune) {
     const key = (item.key ?? 'D minor').split(' ')[0].replace('b', '♭');
     const text = item.sections

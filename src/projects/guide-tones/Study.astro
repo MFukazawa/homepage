@@ -78,9 +78,13 @@ const metroOptions = [
   <PracticeGuide {ja} />
   <details id="library" name="guide-tools">
     <summary>{t('Find a tune','曲を探す')}</summary>
+    <label>{t('Search tune titles','曲名を検索')}
+      <input type="search" id="search-tunes" placeholder={t('e.g. Blue Train','例：Blue Train')} disabled/>
+    </label>
     <label>{t('Chord library · 93 standards','コード集')}
       <select id="standards" disabled><option value="">{t('Choose a tune…','曲を選択…')}</option></select>
     </label>
+    <p class="tune-search-feedback" id="tune-search-feedback" hidden></p>
     <details class="chart-import">
       <summary>{t('Import chord changes', 'コード譜を読み込む')}</summary>
       <label class="photo-choice">
@@ -174,6 +178,10 @@ const metroOptions = [
         </svg>
       </button>
       <strong id="current-chord"></strong>
+      <div class="progression-overview">
+        <ol id="progression-path" aria-label={t('Progression overview','コード進行の全体像')}></ol>
+        <span id="overview-position"></span>
+      </div>
       <div class="tabs">
         <select id="target-voice" aria-label={t('Practice target','練習する音')}>
           <optgroup label={t('Same role on every chord','各コードで同じ役割の音')}>
@@ -205,10 +213,6 @@ const metroOptions = [
       <span id="exercise-instruction" role="status"></span>
       <button type="button" id="undo-guide" aria-label={t('End lesson and restore previous setup','練習を終了して元の設定に戻す')}>{t('End lesson','終了')}</button>
     </div>
-    <div class="progression-overview">
-      <ol id="progression-path" aria-label={t('Progression overview','コード進行の全体像')}></ol>
-      <span id="overview-position"></span>
-    </div>
     <small class="help">{t('Tap a chord to hear it. Drag across bars or use the loop selectors below.','コードをタップして試聴。ドラッグまたは下の小節指定で反復できます。')}</small>
     <div id="chart" role="group" aria-label={t('Chord chart','コード譜')}></div>
     <div class="lesson"><span aria-hidden="true">↳</span><p id="tip"></p></div>
@@ -225,7 +229,7 @@ const metroOptions = [
       <label>{t('Backing sound','伴奏の音')}
         <select id="backing">
           <option value="chords">{t('Full chords','コード全体')}</option>
-          <option value="root">{t('Root + target','ルート＋練習する音')}</option>
+          <option value="root">{t('Root only','ルートのみ')}</option>
           <option value="rootless">{t('Rootless chords','ルートなしのコード')}</option>
         </select>
       </label>
@@ -254,15 +258,19 @@ const metroOptions = [
     <a href={ja?'/projects/guide-tones/':'/ja/projects/guide-tones/'}>{ja?'English':'日本語'}</a>
   </div>
   <div class="phone quick">
-    <button data-toggle="back">{t('Chords','伴奏')}</button>
-    <button data-toggle="lead">{t('Example','お手本')}</button>
-    <button data-panel="repeat" id="repeat">{t('Loop','くり返す')}</button>
+    <div class="quick-tracks">
+      <button data-toggle="back">{t('Chords','伴奏')}</button>
+      <button data-toggle="lead">{t('Example','お手本')}</button>
+    </div>
+    <div class="quick-options">
+      <button data-panel="repeat" id="repeat">{t('Loop','くり返す')}</button>
+    </div>
   </div>
   <div class="dock">
     <button id="play"><span id="play-label">{t('▶ Play','▶ 再生')}</span><span id="count-in" aria-hidden="true" hidden></span></button>
     <button id="reset">{t('Restart','最初から')}</button>
     <button type="button" id="interval-mode" aria-label={t('Root + target', 'ルートと練習する音だけ')} aria-pressed="false">
-      {t('Root + target', 'ルート＋音')}
+      {t('Root backing', 'ルート伴奏')}
     </button>
     <div class="tempo-control">
       <div class="metro-picker">

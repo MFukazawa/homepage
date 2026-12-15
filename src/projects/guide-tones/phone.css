@@ -176,20 +176,6 @@
       padding: 8px;
       gap: 6px;
     }
-    .sheet > .strip:first-child {
-      gap: 4px 10px;
-    }
-    #current-chord {
-      font-size: 22px;
-    }
-    #written {
-      font-size: 12px;
-    }
-    .tabs {
-      order: 3;
-      width: 100%;
-      gap: 2px;
-    }
 
     #chart {
       flex: 1;
@@ -412,7 +398,7 @@
   #study .quick {
     grid-area: 2/2;
     display: grid !important;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, minmax(44px, 64px));
     align-content: center;
     gap: 6px;
@@ -430,23 +416,12 @@
     min-width: 88px;
     font-size: 15px;
   }
-  #study .sheet .tabs {
-    width: auto;
-    order: 0;
-    flex: 1;
-  }
-  #study #written {
-    display: none;
-  }
   #study #chart {
     min-height: 140px;
   }
 }
 @media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
   #study {
-    .sheet > .strip:first-child {
-      gap: 0 6px;
-    }
     #previous-chord,
     #next-chord {
       width: 44px;
@@ -475,12 +450,6 @@
     }
     .bar button .chord-note {
       margin: 0 0 -13px;
-    }
-    #current-chord {
-      font-size: 20px;
-    }
-    #written {
-      font-size: 11px;
     }
     .lesson {
       min-height: 46px;
@@ -592,24 +561,6 @@
     font-size: 20px;
   }
 }
-@media (orientation: portrait) and (max-height: 540px) {
-  #study #written {
-    display: none;
-  }
-  #study .sheet > .strip:first-child {
-    flex-wrap: nowrap;
-    gap: 0;
-  }
-  #study #current-chord {
-    display: none;
-  }
-  #study .sheet .tabs {
-    order: 0;
-    flex: 1;
-  }
-
-}
-
 @media (max-width: 740px), (max-height: 500px) and (max-width: 1024px) {
   #study #position,
   #study #pulse {
@@ -809,7 +760,30 @@
 }
 
 @media (max-width: 740px), (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study .sheet > .strip:first-child {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-areas: "previous overview next" "target target target";
+    gap: 2px;
+  }
+  #study .sheet :is(#current-chord, #written) {display: none}
+  #study #previous-chord {grid-area: previous}
+  #study #next-chord {grid-area: next}
+  #study .sheet .tabs {grid-area: target; width: auto; gap: 2px}
+  #study .quick-tracks,
+  #study .quick-options {
+    display: flex;
+    min-width: 0;
+    flex: 1 0 auto;
+    align-items: stretch;
+    gap: 4px;
+  }
+  #study .quick {gap: 8px}
+  #study .quick-tracks {gap: 2px}
+  #study .quick-tracks button:first-child {border-start-end-radius: 4px; border-end-end-radius: 4px}
+  #study .quick-tracks button:last-child {border-start-start-radius: 4px; border-end-start-radius: 4px}
   #study .progression-overview {
+    grid-area: overview;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -878,6 +852,15 @@
   visibility: visible;
 }
 @media (max-width: 350px) {
+  #study :is(#pick-song, #instrument) {
+    padding-inline: 7px 20px;
+    background-position: right 7px center;
+    background-size: 9px auto;
+    font-size: 14px;
+  }
+  #study #written-key-slot:not(:has(#concert-key-hint:not([hidden]))) {
+    flex-basis: 52px;
+  }
   #study .quick button {
     font-size: 12px;
     padding-inline: 2px;
@@ -893,4 +876,15 @@
     grid-template-columns: 1fr 1fr;
     row-gap: 2px;
   }
+}
+
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1024px) {
+  #study .sheet > .strip:first-child {
+    grid-template-areas: "previous target next" "overview overview overview";
+  }
+}
+@media (orientation: portrait) and (max-width: 430px) {
+  #study #playing-title {display: none}
+  #study #playing-title-compact {display: block}
 }

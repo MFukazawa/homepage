@@ -3,9 +3,11 @@ const scope = self.registration.scope;
 const cacheName = 'guide-tones-v1-' + scope;
 const library = '/data/chords-wjazzd.json';
 const resources = /^\/_astro\/[\w.-]+\.(js|css)$/;
+const cachedNavigations = new Set();
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', (e) => {
   if (!e.source?.url.startsWith(scope) || !Array.isArray(e.data?.urls)) return;
+  const servedFromCache = cachedNavigations.delete(e.source.id);
   e.waitUntil(
     (async () => {
       const cache = await caches.open(cacheName);
@@ -13,9 +15,14 @@ self.addEventListener('message', (e) => {
         ...new Set(e.data.urls.filter((url) => resources.test(url))),
       ];
       if (!urls.length) return e.ports[0]?.postMessage(false);
+      const files = [scope, library, '/guide-icon.png', ...urls];
       try {
-        const files = [scope, library, '/guide-icon.png', ...urls];
-        await cache.addAll(files);
+        if (servedFromCache || e.data.verifyOnly === true) {
+          const cached = await Promise.all(files.map((file) => cache.match(file)));
+          e.ports[0]?.postMessage(cached.every(Boolean));
+          return;
+        }
+        await cache.addAll(files.map((file) => new Request(file, { cache: 'reload' })));
         for (const req of await cache.keys()) {
           if (
             !files.includes(req.url) &&
@@ -25,7 +32,7 @@ self.addEventListener('message', (e) => {
         }
         e.ports[0]?.postMessage(true);
       } catch {
-        e.ports[0]?.postMessage(Boolean(await cache.match(scope)));
+        e.ports[0]?.postMessage(false);
       }
     })(),
   );
@@ -44,9 +51,14 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request).catch(async () => {
       const cache = await caches.open(cacheName);
-      return (
-        (await cache.match(page ? scope : url.pathname)) || Response.error()
-      );
+      const cached = await cache.match(page ? scope : url.pathname);
+      if (cached && page && e.resultingClientId) {
+        cachedNavigations.add(e.resultingClientId);
+        // Bound the set even if clients close before requesting status.
+        if (cachedNavigations.size > 32)
+          cachedNavigations.delete(cachedNavigations.values().next().value);
+      }
+      return cached || Response.error();
     }),
   );
 });

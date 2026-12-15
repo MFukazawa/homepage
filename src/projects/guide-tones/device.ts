@@ -60,7 +60,7 @@ export async function installOffline() {
           : 'Offline storage unavailable.';
       channel.port1.close();
     };
-    registration.active?.postMessage({ urls }, [channel.port2]);
+    registration.active?.postMessage({ urls, verifyOnly: !navigator.onLine }, [channel.port2]);
   } catch {
     message.textContent = ja
       ? 'オフライン保存は利用できません。'

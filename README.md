@@ -12,6 +12,8 @@ Micah Fukazawa's homepage, built with [Astro](https://astro.build) and deployed 
 | `pnpm preview` | Preview the build locally                |
 | `pnpm check`   | Type-check `.astro` and `.ts` files      |
 
+Run Guide Tones browser tests with `pnpm exec playwright install chromium` once, then `pnpm test:browser`. The suite builds the site and serves it locally so it can exercise the production service worker.
+
 ## Project structure
 
 ```

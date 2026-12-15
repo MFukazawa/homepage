@@ -88,13 +88,17 @@ function mark(index: number) {
   el('overview-position').textContent = barPosition;
   const pathStart = chart.length <= 4 ? 0 : Math.max(0, Math.min(index - 1, chart.length - 3));
   const pathEnd = Math.min(chart.length, pathStart + (chart.length <= 4 ? 4 : 3));
-  const pathItems = chart.slice(pathStart, pathEnd).map((chord, offset) => {
-    const item = document.createElement('li');
-    item.textContent = chord.chord;
-    item.title = chord.chord;
-    if (pathStart + offset === index) item.setAttribute('aria-current', 'step');
-    return item;
-  });
+  const pathItems: HTMLLIElement[] = [];
+  for (let step = pathStart; step < pathEnd; step++) {
+    const symbol = chart[step].chord;
+    let item = pathItems.at(-1);
+    if (!item || item.textContent !== symbol) {
+      item = document.createElement('li');
+      item.textContent = item.title = symbol;
+      pathItems.push(item);
+    }
+    if (step === index) item.setAttribute('aria-current', 'step');
+  }
   el('progression-path').replaceChildren(...pathItems);
 }
 function draw() {
@@ -409,7 +413,12 @@ el('written-key').onchange = () => {
 for (const id of ['roman', 'hide', 'connect', 'solfege'])
   el(id).onchange = draw;
 
+type PlaybackPosition = { index: number; offset: number; countIn: number };
+let playhead: PlaybackPosition | undefined;
+let pausedAt: PlaybackPosition | undefined;
+
 function stop() {
+  playhead = pausedAt = undefined;
   generation++;
   clearTimeout(timer);
   bus?.disconnect();
@@ -420,6 +429,11 @@ function stop() {
   showCountIn();
   el('play-label').textContent = t('▶ Play', '▶ 再生');
   syncExerciseInstruction();
+}
+function rememberPause(position: PlaybackPosition | undefined) {
+  pausedAt = position;
+  if (position)
+    el('play-label').textContent = t('▶ Resume', '▶ 続ける');
 }
 function showCountIn(beat?: number) {
   const count = el('count-in');
@@ -464,7 +478,7 @@ for (const id of ['click', 'melody', 'harmony'])
   el(id).oninput = () => {
     if (mix[id]) mix[id].gain.value = number(id) / 100;
   };
-async function listen(preview = false, count = true) {
+async function listen(preview = false, count = true, resumeFrom?: PlaybackPosition) {
   const current = ++generation;
   try {
     const ctx = (context ??= new AudioContext());
@@ -486,18 +500,19 @@ async function listen(preview = false, count = true) {
     }
     if (!preview && (cursor < first() || chart[cursor].bar > last()))
       mark(first());
-    let index = cursor;
+    let index = resumeFrom?.index ?? cursor;
     const clock = beatClock(ctx.currentTime + 0.04);
-    let intro = count && !preview && checked('count') ? 4 : 0;
-    let withinChord = 0;
+    let intro = resumeFrom?.countIn ?? (count && !preview && checked('count') ? 4 : 0);
+    let withinChord = resumeFrom?.offset ?? 0;
+    let needsAttack = true;
+    if (!preview) playhead = { index, offset: withinChord, countIn: intro };
     let lastPlayed = -1;
     let plannedEnd = 0;
     let releases: ReturnType<typeof tone>[] = [];
     const events: {
       time: number;
       beat: number;
-      index?: number;
-      intro?: boolean;
+      position: PlaybackPosition;
     }[] = [];
     function tick() {
       if (current !== generation) return;
@@ -507,14 +522,16 @@ async function listen(preview = false, count = true) {
         const bpm = number('tempo');
         const time = clock.advance(bpm);
         if (intro) {
-          const beat = 5 - intro--;
-          events.push({ time, beat, intro: true });
+          const beat = 5 - intro;
+          events.push({ time, beat, position: { index, offset: withinChord, countIn: intro } });
+          intro--;
           tone(ctx, beat === 1 ? 92 : 86, time, 0.085, false, true);
           continue;
         }
         const c = chart[index];
         const duration = preview ? 1.4 : ((c.beats - withinChord) * 60) / bpm;
-        if (!withinChord) {
+        if (needsAttack || !withinChord) {
+          needsAttack = false;
           plannedEnd = time + duration;
           releases = [];
           const { backing, target } = practicePitches(
@@ -537,7 +554,7 @@ async function listen(preview = false, count = true) {
         events.push({
           time,
           beat: step.beat,
-          index: withinChord ? undefined : index,
+          position: { index, offset: withinChord, countIn: 0 },
         });
         if (preview || ++withinChord === c.beats) {
           withinChord = 0;
@@ -546,18 +563,21 @@ async function listen(preview = false, count = true) {
       }
       while (events.length && events[0].time <= now) {
         const e = events.shift()!;
-        if (e.index !== undefined) {
-          if (previousSetup && !exerciseHeard && e.index === 0 && lastPlayed === chart.length - 1) {
+        const { index: chordIndex, offset, countIn } = e.position;
+        if (!preview) playhead = e.position;
+        if (!countIn && (offset === 0 || chordIndex !== cursor)) {
+          if (previousSetup && !exerciseHeard && chordIndex === 0 && lastPlayed === chart.length - 1) {
             exerciseHeard = true;
             syncExerciseInstruction();
           }
-          lastPlayed = e.index;
-          mark(e.index);
+          lastPlayed = chordIndex;
+          mark(chordIndex);
         }
-        if (!preview) showCountIn(e.intro ? e.beat : undefined);
-        if (!preview)
+        if (!preview) {
+          showCountIn(countIn ? e.beat : undefined);
           el('pulse').textContent =
-            (e.intro ? t('In ', '準備 ') : chart[cursor].bar + ' · ') + e.beat;
+            (countIn ? t('In ', '準備 ') : chart[cursor].bar + ' · ') + e.beat;
+        }
       }
       if (index < 0 && now >= plannedEnd) {
         stop();
@@ -576,9 +596,13 @@ async function listen(preview = false, count = true) {
   }
 }
 el('play').onclick = () => {
-  const resume = !playing;
-  stop();
-  if (resume) {
+  if (playing) {
+    const position = playhead;
+    stop();
+    rememberPause(position);
+  } else {
+    const position = pausedAt;
+    stop();
     const region = el('chart');
     if (
       !phone.matches &&
@@ -586,7 +610,7 @@ el('play').onclick = () => {
         region.getBoundingClientRect().top > innerHeight - 250)
     )
       region.scrollIntoView({ block: 'center' });
-    void listen();
+    void listen(false, true, position);
   }
 };
 el('reset').onclick = () => {
@@ -628,8 +652,10 @@ for (const id of ['back', 'lead', 'backing'])
     const muted = !checked('back') && !checked('lead');
     input('play').disabled = muted;
     const resume = playing && !muted;
+    const position = playhead ?? pausedAt;
     stop();
-    if (resume) void listen(false, false);
+    if (resume) void listen(false, false, position);
+    else rememberPause(position);
   };
 const intervalMode = el('interval-mode');
 intervalMode.onclick = () => {

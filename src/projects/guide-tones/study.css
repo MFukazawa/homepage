@@ -693,3 +693,31 @@ body:has(#study) > header nav a:hover {
 #study .photo-choice:focus-within {outline:3px solid #236da4}
 #study #chart-photo {position:absolute; inset:0; width:100%; height:100%; opacity:0}
 #study #scan-chart {width:100%; background:var(--ink); color:white}
+
+#study #library > label {
+  display: block;
+}
+#study #library > label + label {
+  margin-top: 8px;
+}
+#study #search-tunes,
+#study #standards {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+#study #search-tunes {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+#study .tune-search-feedback {
+  margin-block: 4px;
+  color: var(--dim);
+  font-size: 13px;
+}

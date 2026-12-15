@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { analyze, parse } from '../src/projects/guide-tones/music.ts';
 import { layoutNoteheads } from '../src/projects/guide-tones/notation.ts';
@@ -570,4 +571,44 @@ test('both minor chromatic drills use minor thirds and minor sevenths', () => {
       assert.equal(notes[5] - notes[0], 10);
     }
   }
+});
+
+
+test('offline readiness requires the current assets when an online cache update fails', async () => {
+  const scope = 'https://example.test/projects/guide-tones/';
+  const assets = [scope, '/data/chords-wjazzd.json', '/guide-icon.png', '/_astro/practice.js'];
+  const cached = new Set(assets.slice(0, 3));
+  const handlers = new Map();
+  const worker = readFileSync(
+    new URL('../src/projects/guide-tones/offline.js', import.meta.url),
+    'utf8',
+  );
+  runInNewContext(worker, {
+    self: {
+      registration: { scope },
+      addEventListener: (type, handler) => handlers.set(type, handler),
+    },
+    Request: class {},
+    caches: {
+      open: async () => ({
+        addAll: async () => { throw Error('network unavailable'); },
+        match: async (file) => cached.has(file) ? {} : undefined,
+      }),
+    },
+  });
+
+  function ready(verifyOnly) {
+    return new Promise((resolve, reject) => {
+      handlers.get('message')({
+        source: { url: scope, id: 'test-page' },
+        data: { urls: ['/_astro/practice.js'], verifyOnly },
+        ports: [{ postMessage: resolve }],
+        waitUntil: (operation) => { void operation.catch(reject); },
+      });
+    });
+  }
+  assert.equal(await ready(false), false);
+  assert.equal(await ready(true), false);
+  cached.add(assets[3]);
+  assert.equal(await ready(true), true);
 });
