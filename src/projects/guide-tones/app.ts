@@ -1,10 +1,6 @@
 import { syllable, toggleTrack, type BackingMode } from './practice';
 import { screenLock, installOffline } from './device';
 import { beatClock, beatPlan, loopRange, maxTempo, minTempo, practicePitches, readPractice } from './practice';
-import {
-  loadSounds, playClick, playDrum, playNote, spaceChordVoicing, swingDrumHits,
-  type ChordSound, type TargetSound,
-} from './sound';
 import { staff } from './notation';
 import { library } from './library';
 let original = 0,
@@ -444,12 +440,43 @@ function showCountIn(beat?: number) {
   count.hidden = beat === undefined;
   count.textContent = beat === undefined ? '' : t('In ', '準備 ') + beat;
 }
-const volumeControls = ['click', 'melody', 'harmony', 'drum-volume'] as const;
-const mix: Partial<Record<(typeof volumeControls)[number], GainNode>> = {};
-for (const id of volumeControls)
+function tone(
+  ctx: AudioContext,
+  midi: number,
+  time: number,
+  duration: number,
+  lead = false,
+  click = false,
+) {
+  const oscillator = ctx.createOscillator(),
+    gain = ctx.createGain();
+  oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+  oscillator.type = lead ? 'triangle' : 'sine';
+  const volume = click ? 0.13 : lead ? 0.15 : 0.062;
+  gain.gain.setValueAtTime(0, time);
+  gain.gain.linearRampToValueAtTime(volume, time + 0.018);
+  // Keep the oscillator running through tempo changes. Only reschedule
+  // its release, so sustained notes never acquire an extra attack.
+  const release = (end: number) => {
+    gain.gain.cancelScheduledValues(time + 0.019);
+    gain.gain.exponentialRampToValueAtTime(
+      volume * (lead ? 0.7 : 0.25),
+      end - 0.04,
+    );
+    gain.gain.linearRampToValueAtTime(0, end);
+    oscillator.stop(end);
+  };
+  oscillator
+    .connect(gain)
+    .connect(mix[click ? 'click' : lead ? 'melody' : 'harmony']);
+  oscillator.start(time);
+  release(time + duration);
+  return release;
+}
+const mix: Record<string, GainNode> = {};
+for (const id of ['click', 'melody', 'harmony'])
   el(id).oninput = () => {
-    const channel = mix[id];
-    if (channel) channel.gain.value = number(id) / 100;
+    if (mix[id]) mix[id].gain.value = number(id) / 100;
   };
 async function listen(preview = false, count = true, resumeFrom?: PlaybackPosition) {
   if (document.hidden) return;
@@ -462,7 +489,6 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     // Some browsers expose the API without allowing the session type to change.
   }
-  let loadingSounds = false;
   try {
     const ctx = (context ??= new AudioContext());
     await ctx.resume();
@@ -472,59 +498,13 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
       return;
     }
     el('audio-error').textContent = '';
-    const mode = input('backing').value as BackingMode;
-    const chordSound = input('chord-sound').value as ChordSound;
-    const targetSound = input('target-sound').value as TargetSound;
-    const back = checked('back') || preview;
-    const lead = checked('lead');
-    const drums = !preview && checked('swing-drums');
-    const banks = [
-      ...(back && mode !== 'rootless' ? ['bass' as const] : []),
-      ...(back && mode !== 'root' ? [chordSound] : []),
-      ...(lead ? [targetSound] : []),
-      ...(drums ? ['drums' as const] : []),
-    ];
-    loadingSounds = true;
-    if (!preview) {
-      playing = true;
-      playhead = resumeFrom;
-      if (banks.length)
-        el('play-label').textContent = t('Loading sounds…', '音色を読み込み中…');
-    }
-    const buffers = await loadSounds(ctx, banks);
-    loadingSounds = false;
-    if (current !== generation) return;
-    if (document.hidden) {
-      stopForPageExit();
-      return;
-    }
-    const bassBuffer = buffers.get('bass');
-    const harmonyBuffer = buffers.get(chordSound);
-    const targetBuffer = buffers.get(targetSound);
-    const drumBuffer = buffers.get('drums');
     bus = ctx.createGain();
     bus.connect(ctx.destination);
-    const channels = {
-      harmony: ctx.createGain(),
-      melody: ctx.createGain(),
-      click: ctx.createGain(),
-      'drum-volume': ctx.createGain(),
-    };
-    for (const id of volumeControls) {
-      const channel = channels[id];
-      channel.gain.value = number(id) / 100;
-      channel.connect(bus);
-      mix[id] = channel;
+    for (const id of ['click', 'melody', 'harmony']) {
+      mix[id] = ctx.createGain();
+      mix[id].gain.value = number(id) / 100;
+      mix[id].connect(bus);
     }
-    const body = ctx.createBiquadFilter();
-    body.type = 'lowshelf';
-    body.frequency.value = 360;
-    body.gain.value = -1.8;
-    const upper = ctx.createBiquadFilter();
-    upper.type = 'highpass';
-    upper.frequency.value = 110;
-    upper.Q.value = .5;
-    upper.connect(body).connect(channels.harmony);
     playing = !preview;
     screenLock(playing && checked('awake'));
     if (playing) {
@@ -541,7 +521,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
     if (!preview) playhead = { index, offset: withinChord, countIn: intro };
     let lastPlayed = -1;
     let plannedEnd = 0;
-    let releases: ReturnType<typeof playNote>[] = [];
+    let releases: ReturnType<typeof tone>[] = [];
     const events: {
       time: number;
       beat: number;
@@ -558,7 +538,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           const beat = 5 - intro;
           events.push({ time, beat, position: { index, offset: withinChord, countIn: intro } });
           intro--;
-          playClick(channels.click, time, beat === 1);
+          tone(ctx, beat === 1 ? 92 : 86, time, 0.085, false, true);
           continue;
         }
         const c = chart[index];
@@ -567,17 +547,12 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           needsAttack = false;
           plannedEnd = time + duration;
           releases = [];
-          const { backing, target } = practicePitches(c, voice, mode, back, lead);
-          const bass = mode === 'rootless' ? undefined : backing[0];
-          if (bass !== undefined && bassBuffer)
-            releases.push(playNote(channels.harmony, bassBuffer, 'bass', bass, time, duration));
-          if (harmonyBuffer) {
-            const pitches = mode === 'rootless' ? backing : backing.slice(1);
-            for (const pitch of spaceChordVoicing(pitches, c.notes[0]))
-              releases.push(playNote(upper, harmonyBuffer, chordSound, pitch, time, duration));
-          }
-          if (target !== undefined && targetBuffer)
-            releases.push(playNote(channels.melody, targetBuffer, targetSound, target, time, duration, true));
+          const { backing, target } = practicePitches(
+            c, voice, input('backing').value as BackingMode,
+            checked('back') || preview, checked('lead'),
+          );
+          for (const pitch of backing) releases.push(tone(ctx, pitch, time, duration));
+          if (target !== undefined) releases.push(tone(ctx, target, time, duration, true));
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
           for (const release of releases) release(plannedEnd);
@@ -587,11 +562,8 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           c.offsetInBar + withinChord,
           preview ? 'off' : input('metro').value,
         )[0];
-        if (step.click) playClick(channels.click, time, step.beat === 1);
-        if (drums && drumBuffer) {
-          for (const hit of swingDrumHits(step.beat))
-            playDrum(channels['drum-volume'], drumBuffer, hit.drum, time + hit.offset * 60 / bpm, hit.accent);
-        }
+        if (step.click)
+          tone(ctx, step.beat === 1 ? 92 : 86, time, 0.085, false, true);
         events.push({
           time,
           beat: step.beat,
@@ -631,10 +603,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     if (current !== generation) return;
     stop();
-    el('audio-error').textContent = loadingSounds ? t(
-      'Could not load instrument sounds. Check your connection and try again.',
-      '音色を読み込めませんでした。通信環境を確認してもう一度お試しください。',
-    ) : t(
+    el('audio-error').textContent = t(
       'Playback unavailable. Check browser audio settings.',
       '再生できません。ブラウザの音声設定を確認してください。',
     );
@@ -683,7 +652,7 @@ for (const id of ['start', 'end', 'loop'])
     draw();
   };
 let regularBacking: Exclude<BackingMode, 'root'> = 'chords';
-for (const id of ['back', 'lead', 'backing', 'chord-sound', 'target-sound', 'swing-drums'])
+for (const id of ['back', 'lead', 'backing'])
   el(id).onchange = () => {
     if (id === 'backing') {
       const mode = input('backing').value as BackingMode;
@@ -694,7 +663,7 @@ for (const id of ['back', 'lead', 'backing', 'chord-sound', 'target-sound', 'swi
         regularBacking = mode;
       }
     }
-    const muted = !checked('back') && !checked('lead') && !checked('swing-drums');
+    const muted = !checked('back') && !checked('lead');
     input('play').disabled = muted;
     const resume = playing && !muted;
     const position = playhead ?? pausedAt;
@@ -732,7 +701,7 @@ function stopForPageExit() {
   context = undefined;
   stop();
   rememberPause(position);
-  for (const id of volumeControls) delete mix[id];
+  for (const id of Object.keys(mix)) delete mix[id];
   // Release the media audio session and any queued notes before iOS backgrounds the page.
   if (exitingContext && exitingContext.state !== 'closed')
     void exitingContext.close().catch(() => {});
@@ -805,7 +774,6 @@ const flags = [
   'roman',
   'connect',
   'solfege',
-  'swing-drums',
 ];
 const values = [
   'backing',
@@ -815,9 +783,9 @@ const values = [
   'start',
   'end',
   'metro',
-  'chord-sound',
-  'target-sound',
-  ...volumeControls,
+  'harmony',
+  'click',
+  'melody',
 ];
 function snapshot() {
   const p = new URLSearchParams({
@@ -874,12 +842,9 @@ function applyPractice(hash: string) {
   for (const id of ['key', 'part', 'tempo'] as const)
     input(id).value = String(state[id]);
   for (const id of flags) if (p.has(id)) input(id).checked = p.get(id) === '1';
-  for (const id of volumeControls)
+  for (const id of ['harmony', 'click', 'melody'])
     if (p.has(id)) input(id).value = p.get(id)!;
-  input('chord-sound').value = state.chordSound;
-  input('target-sound').value = state.targetSound;
-  input('swing-drums').checked = state.swingDrums;
-  if (!checked('lead') && !checked('back') && !state.swingDrums) input('lead').checked = true;
+  if (!checked('lead') && !checked('back')) input('lead').checked = true;
   input('play').disabled = false;
   input('speed').value = input('tempo').value;
   input('backing').value = state.backing;
@@ -1063,8 +1028,6 @@ el('try-guide').onclick = () => {
     back: '1',
     lead: '1',
     backing: 'chords',
-    'chord-sound': input('chord-sound').value,
-    'target-sound': input('target-sound').value,
     hide: '0',
     roman: '1',
     connect: '1',

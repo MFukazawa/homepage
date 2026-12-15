@@ -244,26 +244,8 @@ const metroOptions = [
       <label><input id="count" type="checkbox"/> {t('Count in 4 beats','4拍カウント')}</label>
 
     </div>
-    <div class="strip sound-settings">
-      <h3>{t('Sounds','音色')}</h3>
-      <label>{t('Chord sound','コードの音色')}
-        <select id="chord-sound">
-          <option value="piano">{t('Piano','ピアノ')}</option>
-          <option value="rhodes" selected>{t('Electric piano (Rhodes)','エレピ（ローズ）')}</option>
-          <option value="organ">{t('Organ','オルガン')}</option>
-        </select>
-      </label>
-      <label>{t('Target sound','お手本の音色')}
-        <select id="target-sound">
-          <option value="trumpet" selected>{t('Trumpet','トランペット')}</option>
-          <option value="sax">{t('Alto sax','アルトサックス')}</option>
-          <option value="piano">{t('Piano','ピアノ')}</option>
-        </select>
-      </label>
-      <label><input type="checkbox" id="swing-drums"/> {t('Swing drums','スイングドラム')}</label>
-    </div>
     <details><summary>{t('Volume & shortcuts','音量・ショートカット')}</summary>
-      {[[t('Chords','伴奏'),'harmony'],[t('Target','お手本の音'),'melody'],[t('Click','クリック'),'click'],[t('Drums','ドラム'),'drum-volume']].map(([name,id])=><label>{name} <input type="range" id={id} min="0" max="100" value="75"/></label>)}
+      {[[t('Chords','伴奏'),'harmony'],[t('Target','お手本の音'),'melody'],[t('Click','クリック'),'click']].map(([name,id])=><label>{name} <input type="range" id={id} min="0" max="100" value="75"/></label>)}
       <label><input type="checkbox" id="shortcuts" checked/> {t('Keyboard shortcuts','キーボード操作')}</label>
       <small>{t('Space play/pause · ← → chord · R restart · L loop · 1–9 target · H hide · M metronome','スペース 再生・停止 / ← → コード / R 先頭 / L 反復 / 1–9 練習する音 / H 隠す / M メトロノーム')}</small>
     </details>
@@ -319,7 +301,7 @@ const metroOptions = [
     <span id="position"></span><span id="pulse" role="status"></span>
   </div>
   <p role="alert" id="audio-error"></p>
-  <small id="study-credits"><a href="https://jazzstandardslibrary.com/data/">Jazz Standards Library</a> · Weimar Jazz Database (WJazzD), Jazzomat Research Project, University of Music Franz Liszt Weimar · <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL 1.0</a> · <a href="/data/chords-wjazzd.json" download>JSON</a> · <a href="/guide-sounds/v1/credits.txt">{t('Sound credits','音源クレジット')}</a></small>
+  <small id="study-credits"><a href="https://jazzstandardslibrary.com/data/">Jazz Standards Library</a> · Weimar Jazz Database (WJazzD), Jazzomat Research Project, University of Music Franz Liszt Weimar · <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL 1.0</a> · <a href="/data/chords-wjazzd.json" download>JSON</a></small>
 </div>
 <script>
   import './app';

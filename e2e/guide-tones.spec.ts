@@ -109,22 +109,3 @@ test('hiding the page releases playback and returning waits for Resume', async (
   await page.locator('#play').click();
   await expect(page.locator('#play')).toContainText('Pause');
 });
-
-test('phone settings retain independent instruments and swing drums', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 720 });
-  await page.goto('/ja' + route + progression);
-  await page.getByRole('button', { name: '設定', exact: true }).click();
-  await page.locator('#chord-sound').selectOption('organ');
-  await page.locator('#target-sound').selectOption('trumpet');
-  await page.locator('#swing-drums').check();
-  await page.getByRole('button', { name: '閉じる', exact: true }).click();
-  await page.locator('#play').click();
-  await expect(page.locator('#play')).toContainText('一時停止');
-  await expect(page.locator('#audio-error')).toBeEmpty();
-
-  await page.goto('/ja' + route);
-  await page.getByRole('button', { name: '設定', exact: true }).click();
-  await expect(page.locator('#chord-sound')).toHaveValue('organ');
-  await expect(page.locator('#target-sound')).toHaveValue('trumpet');
-  await expect(page.locator('#swing-drums')).toBeChecked();
-});
