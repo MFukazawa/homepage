@@ -244,6 +244,17 @@ const metroOptions = [
       <label><input id="count" type="checkbox"/> {t('Count in 4 beats','4拍カウント')}</label>
 
     </div>
+    <div class="strip">
+      <h3>{t('Sound','音色')}</h3>
+      <label>{t('Playback sound','再生音色')}
+        <select id="sound">
+          <option value="classic">{t('Classic','クラシック')}</option>
+          <option value="earthbound">{t('Mama','ママ')}</option>
+          <option value="gaia">{t('Freesia','フリージア')}</option>
+          <option value="banana">{t('Banana','バナナ')}</option>
+        </select>
+      </label>
+    </div>
     <details><summary>{t('Volume & shortcuts','音量・ショートカット')}</summary>
       {[[t('Chords','伴奏'),'harmony'],[t('Target','お手本の音'),'melody'],[t('Click','クリック'),'click']].map(([name,id])=><label>{name} <input type="range" id={id} min="0" max="100" value="75"/></label>)}
       <label><input type="checkbox" id="shortcuts" checked/> {t('Keyboard shortcuts','キーボード操作')}</label>
@@ -301,7 +312,7 @@ const metroOptions = [
     <span id="position"></span><span id="pulse" role="status"></span>
   </div>
   <p role="alert" id="audio-error"></p>
-  <small id="study-credits"><a href="https://jazzstandardslibrary.com/data/">Jazz Standards Library</a> · Weimar Jazz Database (WJazzD), Jazzomat Research Project, University of Music Franz Liszt Weimar · <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL 1.0</a> · <a href="/data/chords-wjazzd.json" download>JSON</a></small>
+  <small id="study-credits"><a href="https://jazzstandardslibrary.com/data/">Jazz Standards Library</a> · Weimar Jazz Database (WJazzD), Jazzomat Research Project, University of Music Franz Liszt Weimar · <a href="https://opendatacommons.org/licenses/odbl/1.0/">ODbL 1.0</a> · <a href="/data/chords-wjazzd.json" download>JSON</a> · <a href="https://www.williamkage.com/snes_soundfonts/#eb_soundfont">EarthBound / SleepyTimeJesse</a> · <a href="https://www.williamkage.com/snes_soundfonts/">Illusion of Gaia / Felix Flywheel</a> · <a href="https://www.williamkage.com/snes_soundfonts/#dkc_soundfont">Donkey Kong Country / William Kage</a></small>
 </div>
 <script>
   import './app';

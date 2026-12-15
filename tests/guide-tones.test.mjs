@@ -1,3 +1,4 @@
+import { sampledAudio } from '../src/projects/guide-tones/sampled-sound.ts';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
@@ -584,6 +585,7 @@ test('offline readiness requires the current assets when an online cache update 
     'utf8',
   );
   runInNewContext(worker, {
+    sampledAudio,
     self: {
       registration: { scope },
       addEventListener: (type, handler) => handlers.set(type, handler),
@@ -610,5 +612,18 @@ test('offline readiness requires the current assets when an online cache update 
   assert.equal(await ready(false), false);
   assert.equal(await ready(true), false);
   cached.add(assets[3]);
+  assert.equal(await ready(true), false);
+  for (const sound of sampledAudio) cached.add(sound);
   assert.equal(await ready(true), true);
+});
+
+
+test('sampled sounds are opt-in and preserved by practice links', () => {
+  assert.equal(readPractice('#chart=Dm7').sound, 'classic');
+  assert.equal(readPractice('#chart=Dm7&sound=earthbound').sound, 'earthbound');
+  assert.equal(readPractice('#chart=Dm7&sound=gaia').sound, 'gaia');
+  assert.equal(readPractice('#chart=Dm7&sound=banana').sound, 'banana');
+  assert.equal(readPractice('#chart=Dm7&sound=invalid').sound, 'classic');
+  for (const sound of sampledAudio)
+    assert.ok(readFileSync(new URL('../public' + sound, import.meta.url)).length > 0);
 });

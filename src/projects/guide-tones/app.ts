@@ -1,3 +1,4 @@
+import { loadSampledSound, playbackSound, sampledNote } from './sampled-sound';
 import { syllable, toggleTrack, type BackingMode } from './practice';
 import { screenLock, installOffline } from './device';
 import { beatClock, beatPlan, loopRange, maxTempo, minTempo, practicePitches, readPractice } from './practice';
@@ -489,6 +490,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     // Some browsers expose the API without allowing the session type to change.
   }
+  let loadingSound = false;
   try {
     const ctx = (context ??= new AudioContext());
     await ctx.resume();
@@ -498,6 +500,23 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
       return;
     }
     el('audio-error').textContent = '';
+    const preset = playbackSound(input('sound').value);
+    let samples: Awaited<ReturnType<typeof loadSampledSound>> | undefined;
+    if (preset !== 'classic') {
+      loadingSound = true;
+      if (!preview) {
+        playing = true;
+        playhead = resumeFrom;
+        el('play-label').textContent = t('Loading sound…', '音色を読み込み中…');
+      }
+      samples = await loadSampledSound(ctx, preset);
+      if (current !== generation) return;
+      if (document.hidden) {
+        stopForPageExit();
+        return;
+      }
+      loadingSound = false;
+    }
     bus = ctx.createGain();
     bus.connect(ctx.destination);
     for (const id of ['click', 'melody', 'harmony']) {
@@ -547,12 +566,21 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
           needsAttack = false;
           plannedEnd = time + duration;
           releases = [];
+          const mode = input('backing').value as BackingMode;
           const { backing, target } = practicePitches(
-            c, voice, input('backing').value as BackingMode,
-            checked('back') || preview, checked('lead'),
+            c, voice, mode, checked('back') || preview, checked('lead'),
           );
-          for (const pitch of backing) releases.push(tone(ctx, pitch, time, duration));
-          if (target !== undefined) releases.push(tone(ctx, target, time, duration, true));
+          if (samples) {
+            for (const [position, pitch] of backing.entries()) {
+              const part = position === 0 && mode !== 'rootless' ? 'bass' : 'chord';
+              releases.push(sampledNote(mix.harmony, samples, part, pitch, time, duration));
+            }
+            if (target !== undefined)
+              releases.push(sampledNote(mix.melody, samples, 'lead', target, time, duration));
+          } else {
+            for (const pitch of backing) releases.push(tone(ctx, pitch, time, duration));
+            if (target !== undefined) releases.push(tone(ctx, target, time, duration, true));
+          }
         } else if (Math.abs(time + duration - plannedEnd) > 0.001) {
           plannedEnd = time + duration;
           for (const release of releases) release(plannedEnd);
@@ -603,7 +631,10 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
   } catch {
     if (current !== generation) return;
     stop();
-    el('audio-error').textContent = t(
+    el('audio-error').textContent = loadingSound ? t(
+      'Could not load the selected sound. Try again or choose Classic.',
+      '選択した音色を読み込めませんでした。もう一度試すか、クラシックを選んでください。',
+    ) : t(
       'Playback unavailable. Check browser audio settings.',
       '再生できません。ブラウザの音声設定を確認してください。',
     );
@@ -652,7 +683,7 @@ for (const id of ['start', 'end', 'loop'])
     draw();
   };
 let regularBacking: Exclude<BackingMode, 'root'> = 'chords';
-for (const id of ['back', 'lead', 'backing'])
+for (const id of ['back', 'lead', 'backing', 'sound'])
   el(id).onchange = () => {
     if (id === 'backing') {
       const mode = input('backing').value as BackingMode;
@@ -777,6 +808,7 @@ const flags = [
 ];
 const values = [
   'backing',
+  'sound',
   'key',
   'part',
   'tempo',
@@ -848,6 +880,7 @@ function applyPractice(hash: string) {
   input('play').disabled = false;
   input('speed').value = input('tempo').value;
   input('backing').value = state.backing;
+  input('sound').value = state.sound;
   if (state.backing !== 'root') regularBacking = state.backing;
   input('metro').value = state.mode;
   syncMetronome();
@@ -1028,6 +1061,7 @@ el('try-guide').onclick = () => {
     back: '1',
     lead: '1',
     backing: 'chords',
+    sound: input('sound').value,
     hide: '0',
     roman: '1',
     connect: '1',

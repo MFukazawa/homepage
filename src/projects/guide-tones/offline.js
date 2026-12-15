@@ -3,6 +3,7 @@ const scope = self.registration.scope;
 const cacheName = 'guide-tones-v1-' + scope;
 const library = '/data/chords-wjazzd.json';
 const resources = /^\/_astro\/[\w.-]+\.(js|css)$/;
+const sounds = new Set(sampledAudio);
 const cachedNavigations = new Set();
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', (e) => {
@@ -15,14 +16,17 @@ self.addEventListener('message', (e) => {
         ...new Set(e.data.urls.filter((url) => resources.test(url))),
       ];
       if (!urls.length) return e.ports[0]?.postMessage(false);
-      const files = [scope, library, '/guide-icon.png', ...urls];
+      const files = [scope, library, '/guide-icon.png', ...urls, ...sounds];
       try {
         if (servedFromCache || e.data.verifyOnly === true) {
           const cached = await Promise.all(files.map((file) => cache.match(file)));
           e.ports[0]?.postMessage(cached.every(Boolean));
           return;
         }
-        await cache.addAll(files.map((file) => new Request(file, { cache: 'reload' })));
+        const updates = (await Promise.all(
+          files.map(async (file) => sounds.has(file) && await cache.match(file) ? null : file),
+        )).filter(Boolean);
+        await cache.addAll(updates.map((file) => new Request(file, { cache: 'reload' })));
         for (const req of await cache.keys()) {
           if (
             !files.includes(req.url) &&
@@ -40,6 +44,13 @@ self.addEventListener('message', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
+  if (sounds.has(url.pathname)) {
+    e.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      return (await cache.match(url.pathname)) || fetch(e.request);
+    })());
+    return;
+  }
   const page = url.origin + url.pathname === scope;
   if (
     !page &&

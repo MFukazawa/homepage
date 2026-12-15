@@ -1,3 +1,5 @@
+import { playbackSound } from './sampled-sound.ts';
+
 export const minTempo = 40;
 export const maxTempo = 300;
 
@@ -50,6 +52,7 @@ export function readPractice(hash: string) {
   return {
     chart,
     backing: backingMode,
+    sound: playbackSound(p.get('sound')),
     title: (p.get('title') || '').slice(0, 120),
     original: int('original', 0, 11, 0),
     voice: int('voice', 0, 8, 1),
