@@ -479,6 +479,7 @@ for (const id of ['click', 'melody', 'harmony'])
     if (mix[id]) mix[id].gain.value = number(id) / 100;
   };
 async function listen(preview = false, count = true, resumeFrom?: PlaybackPosition) {
+  if (document.hidden) return;
   const current = ++generation;
   // iOS treats Web Audio as ambient by default, which Silent Mode can mute.
   // Set the session on the playback gesture, before activating Web Audio.
@@ -492,6 +493,10 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
     const ctx = (context ??= new AudioContext());
     await ctx.resume();
     if (current !== generation) return;
+    if (document.hidden) {
+      stopForPageExit();
+      return;
+    }
     el('audio-error').textContent = '';
     bus = ctx.createGain();
     bus.connect(ctx.destination);
@@ -596,6 +601,7 @@ async function listen(preview = false, count = true, resumeFrom?: PlaybackPositi
     }
     tick();
   } catch {
+    if (current !== generation) return;
     stop();
     el('audio-error').textContent = t(
       'Playback unavailable. Check browser audio settings.',
@@ -689,7 +695,21 @@ speed.onblur = () => {
 speed.onkeydown = (event) => {
   if (event.key === 'Enter') speed.blur();
 };
-window.addEventListener('pagehide', stop);
+function stopForPageExit() {
+  const position = playhead ?? pausedAt;
+  const exitingContext = context;
+  context = undefined;
+  stop();
+  rememberPause(position);
+  for (const id of Object.keys(mix)) delete mix[id];
+  // Release the media audio session and any queued notes before iOS backgrounds the page.
+  if (exitingContext && exitingContext.state !== 'closed')
+    void exitingContext.close().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopForPageExit();
+});
+window.addEventListener('pagehide', stopForPageExit);
 let skipClick = false;
 refresh(true);
 

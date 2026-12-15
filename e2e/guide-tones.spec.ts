@@ -80,3 +80,32 @@ test('the practice shell and tune library reload offline', async ({ page, contex
   await page.getByText('Find a tune', { exact: true }).click();
   await expect(page.locator('#standards option')).toHaveCount(94);
 });
+
+test('hiding the page releases playback and returning waits for Resume', async ({ page }) => {
+  await page.addInitScript(() => {
+    const closeAudio = AudioContext.prototype.close;
+    AudioContext.prototype.close = function () {
+      document.documentElement.dataset.audioClosed = 'true';
+      return closeAudio.call(this);
+    };
+  });
+  await page.goto(route + progression + '&count=0&tempo=60&loop=1');
+  await page.locator('#play').click();
+  await expect(page.locator('#play')).toContainText('Pause');
+
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-audio-closed', 'true');
+  await expect(page.locator('#play')).toContainText('Resume');
+  await expect(page.locator('#pulse')).toBeEmpty();
+
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(page.locator('#play')).toContainText('Resume');
+  await page.locator('#play').click();
+  await expect(page.locator('#play')).toContainText('Pause');
+});
